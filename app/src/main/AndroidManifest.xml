@@ -5,6 +5,7 @@
 
     <application
         android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
         android:allowBackup="true"
         android:label="Release Calendar"
         android:theme="@android:style/Theme.Material.NoActionBar">
