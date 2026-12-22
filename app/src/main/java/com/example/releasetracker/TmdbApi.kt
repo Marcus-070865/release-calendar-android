@@ -1,0 +1,87 @@
+package com.example.releasetracker
+
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.GET
+import retrofit2.http.Query
+
+enum class StreamingProvider(val label: String, val tmdbId: String?) {
+    ALL("All Platforms", null),
+    NETFLIX("Netflix", "8"),
+    PRIME("Prime Video", "9"),
+    DISNEY("Disney+", "337"),
+    MAX("Max", "1899"),
+    HULU("Hulu", "15"),
+    APPLE_TV("Apple TV+", "350"),
+    PARAMOUNT("Paramount+", "531"),
+    PEACOCK("Peacock", "386")
+}
+
+data class MediaResponse(val results: List<MediaItem>)
+
+data class MediaItem(
+    val id: Int,
+    val title: String? = null,
+    val name: String? = null,
+    val release_date: String? = null,
+    val first_air_date: String? = null,
+    val poster_path: String? = null,
+    val media_type: String? = null,
+    val overview: String = ""
+) {
+    val displayTitle: String get() = title ?: name ?: "Untitled"
+    val displayDate: String get() = release_date?.takeIf { it.isNotBlank() }
+        ?: first_air_date?.takeIf { it.isNotBlank() }
+        ?: "TBA"
+    val fullPosterUrl: String? get() = poster_path?.let { "https://tmdb.org" }
+}
+
+interface TmdbService {
+    @GET("discover/movie")
+    suspend fun getUkCinemaMovies(
+        @Query("api_key") apiKey: String,
+        @Query("region") region: String = "GB",
+        @Query("with_release_type") releaseType: Int = 3,
+        @Query("primary_release_date.gte") startDate: String,
+        @Query("primary_release_date.lte") endDate: String,
+        @Query("sort_by") sortBy: String = "primary_release_date.asc"
+    ): MediaResponse
+
+    @GET("discover/movie")
+    suspend fun getUsDigitalMovies(
+        @Query("api_key") apiKey: String,
+        @Query("region") region: String = "US",
+        @Query("watch_region") watchRegion: String = "US",
+        @Query("with_release_type") releaseType: Int = 4,
+        @Query("with_watch_providers") providerId: String? = null,
+        @Query("release_date.gte") startDate: String,
+        @Query("release_date.lte") endDate: String,
+        @Query("sort_by") sortBy: String = "release_date.asc"
+    ): MediaResponse
+
+    @GET("discover/tv")
+    suspend fun getUsTvPremieres(
+        @Query("api_key") apiKey: String,
+        @Query("watch_region") watchRegion: String = "US",
+        @Query("with_watch_providers") providerId: String? = null,
+        @Query("first_air_date.gte") startDate: String,
+        @Query("first_air_date.lte") endDate: String,
+        @Query("sort_by") sortBy: String = "first_air_date.asc"
+    ): MediaResponse
+
+    @GET("search/multi")
+    suspend fun searchMedia(
+        @Query("api_key") apiKey: String,
+        @Query("query") query: String
+    ): MediaResponse
+}
+
+object TmdbClient {
+    val api: TmdbService by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://themoviedb.org")
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(TmdbService::class.java)
+    }
+}
