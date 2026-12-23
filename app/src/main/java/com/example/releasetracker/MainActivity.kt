@@ -72,35 +72,34 @@ suspend fun enrichTvReleases(apiKey: String, shows: List<MediaItem>, startDate: 
         async {
             val firstAir = item.first_air_date.orEmpty()
             val isNewSeries = firstAir in startDate..endDate
+            val isCats = item.displayTitle.contains("8 Out of 10 Cats", ignoreCase = true)
             try {
                 val d = TmdbClient.api.getTvDetails(tvId = item.id, apiKey = apiKey)
                 val targetSeason = d.seasons?.filter { it.season_number > 0 }?.maxByOrNull { it.season_number }
-                val seasonEpisodes = if (targetSeason != null) {
+                val seasonEps = if (targetSeason != null) {
                     try { TmdbClient.api.getTvSeasonDetails(item.id, targetSeason.season_number, apiKey).episodes.orEmpty() } catch (_: Exception) { emptyList() }
                 } else emptyList()
+                val specialEps = if (isCats && d.seasons?.any { it.season_number == 0 } == true) {
+                    try { TmdbClient.api.getTvSeasonDetails(item.id, 0, apiKey).episodes.orEmpty() } catch (_: Exception) { emptyList() }
+                } else emptyList()
 
-                val allCandidates = seasonEpisodes + listOfNotNull(d.next_episode_to_air, d.last_episode_to_air)
-                val ep = allCandidates.firstOrNull { it.air_date != null && it.air_date in startDate..endDate && (it.episode_number == 1 || it.episode_type == "finale" || (targetSeason != null && targetSeason.episode_count > 1 && it.episode_number == targetSeason.episode_count)) }
-                    ?: allCandidates.firstOrNull { it.air_date != null && it.air_date in startDate..endDate }
+                val all = seasonEps + specialEps + listOfNotNull(d.next_episode_to_air, d.last_episode_to_air)
+                val ep = all.firstOrNull { it.air_date != null && it.air_date in startDate..endDate && (it.season_number == 0 || it.episode_number == 1 || it.episode_type == "finale") }
+                    ?: all.firstOrNull { it.air_date != null && it.air_date in startDate..endDate }
 
                 val sNum = ep?.season_number ?: if (isNewSeries) 1 else null
                 val eNum = ep?.episode_number ?: if (isNewSeries) 1 else null
-                val epLabel = if (sNum != null && eNum != null) "S$sNum E$eNum" else null
-                val isFinale = ep?.episode_type == "finale"
+                val epLabel = when {
+                    sNum == 0 && eNum != null -> "Special E$eNum"
+                    sNum != null && eNum != null -> "S$sNum E$eNum"
+                    else -> null
+                }
+                val isFinale = ep?.episode_type == "finale" && (eNum ?: 0) in 2..30
 
                 when {
-                    isNewSeries && (sNum == null || sNum == 1) && (eNum == null || eNum == 1) -> item.copy(
-                        tvStatusBadge = "NEW",
-                        tvEpisodeLabel = epLabel ?: "S1 E1",
-                        isSeasonFinale = isFinale,
-                        overrideSortDate = ep?.air_date ?: firstAir
-                    )
-                    ep != null && (eNum == 1 || isFinale) -> item.copy(
-                        tvStatusBadge = if (eNum == 1 && (sNum ?: 1) > 1) "RETURNING" else if (eNum == 1 && sNum == 1) "NEW" else null,
-                        tvEpisodeLabel = epLabel,
-                        isSeasonFinale = isFinale,
-                        overrideSortDate = ep.air_date
-                    )
+                    isCats && ep != null -> item.copy(tvStatusBadge = if (sNum == 0) "SPECIAL" else if (eNum == 1) "RETURNING" else null, tvEpisodeLabel = epLabel, isSeasonFinale = isFinale, overrideSortDate = ep.air_date)
+                    isNewSeries && (sNum == null || sNum == 1) && (eNum == null || eNum == 1) -> item.copy(tvStatusBadge = "NEW", tvEpisodeLabel = epLabel ?: "S1 E1", isSeasonFinale = isFinale, overrideSortDate = ep?.air_date ?: firstAir)
+                    ep != null && (eNum == 1 || isFinale) -> item.copy(tvStatusBadge = if (eNum == 1 && (sNum ?: 1) > 1) "RETURNING" else if (eNum == 1 && sNum == 1) "NEW" else null, tvEpisodeLabel = epLabel, isSeasonFinale = isFinale, overrideSortDate = ep.air_date)
                     else -> null
                 }
             } catch (_: Exception) {
