@@ -41,7 +41,7 @@ data class MediaItem(
     val displayDate: String get() = if (rawSortDate == "9999-99-99") "TBA" else formatUkDate(rawSortDate)
     val fullPosterUrl: String? get() {
         val raw = (overridePosterPath ?: poster_path ?: backdrop_path)?.takeIf { it.isNotBlank() } ?: return null
-        return if (raw.startsWith("http")) raw else  "https://image.tmdb.org/t/p/w500$it" }
+        return if (raw.startsWith("http")) raw else  "https://image.tmdb.org/t/p/w500$raw" }
 }
 
 fun formatUkDate(isoDate: String?): String {
