@@ -32,6 +32,27 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
+import java.util.Locale
+
+suspend fun fetchWebDigitalDateFallback(title: String, year: String?): Pair<String?, String?> = withContext(Dispatchers.IO) {
+    try {
+        val yr = year?.take(4).orEmpty()
+        val q = URLEncoder.encode("\"$title\" $yr digital release date", "UTF-8")
+        val conn = (URL("https://html.duckduckgo.com/html/?q=$q").openConnection() as HttpURLConnection).apply {
+            setRequestProperty("User-Agent", "Mozilla/5.0")
+            connectTimeout = 4500
+            readTimeout = 4500
+        }
+        val html = conn.inputStream.bufferedReader().readText().replace(Regex("<[^>]+>"), " ")
+        val monthRegex = Regex("(January|February|March|April|May|June|July|August|September|October|November|December)\\s+(\\d{1,2}),\\s+(202[5-9])", RegexOption.IGNORE_CASE)
+        val match = monthRegex.find(html) ?: return@withContext Pair(null, null)
+        val rawStr = "${match.groupValues[1].lowercase().replaceFirstChar { it.uppercase() }} ${match.groupValues[2]}, ${match.groupValues[3]}"
+        val parsed = LocalDate.parse(rawStr, DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH))
+        val iso = parsed.toString()
+        Pair(iso, "${formatUkDate(iso)} (VOD)")
+    } catch (_: Exception) { Pair(null, null) }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
