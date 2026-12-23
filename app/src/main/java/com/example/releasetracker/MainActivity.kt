@@ -53,8 +53,25 @@ suspend fun enrichMoviesWithFormats(apiKey: String, movies: List<MediaItem>): Li
                 val digital = formatUkDate(combined.firstOrNull { it.type == 4 }?.release_date)
                 val bluray = formatUkDate(combined.firstOrNull { it.type == 5 }?.release_date)
                 item.copy(digitalDate = digital, blurayDate = bluray)
+            } catch (_: Exception) { item }
+        }
+    }.awaitAll()
+}
+
+suspend fun enrichTvWithStatus(apiKey: String, shows: List<MediaItem>, startDate: String, endDate: String): List<MediaItem> = coroutineScope {
+    shows.map { item ->
+        async {
+            val firstAir = item.first_air_date.orEmpty()
+            val isNew = firstAir >= startDate
+            val badge = if (isNew) "NEW" else "RETURNING"
+            try {
+                val details = TmdbClient.api.getTvDetails(tvId = item.id, apiKey = apiKey)
+                val nextDate = details.next_episode_to_air?.air_date?.takeIf { it in startDate..endDate }
+                val lastDate = details.last_episode_to_air?.air_date?.takeIf { it in startDate..endDate }
+                val bestDate = nextDate ?: lastDate ?: firstAir.takeIf { it in startDate..endDate }
+                item.copy(tvStatusBadge = badge, overrideSortDate = bestDate)
             } catch (_: Exception) {
-                item
+                item.copy(tvStatusBadge = badge, overrideSortDate = firstAir.takeIf { it in startDate..endDate })
             }
         }
     }.awaitAll()
@@ -88,13 +105,22 @@ fun ReleaseCalendarApp() {
             } else {
                 val start = selectedMonth.atDay(1).toString()
                 val end = selectedMonth.atEndOfMonth().toString()
-                val res = when (selectedTab) {
-                    0 -> MediaResponse((TmdbClient.api.getUkCinemaMovies(apiKey = apiKey, startDate = start, endDate = end, page = 1).results + TmdbClient.api.getUkCinemaMovies(apiKey = apiKey, startDate = start, endDate = end, page = 2).results).distinctBy { it.id })
-                    1 -> TmdbClient.api.getUsDigitalMovies(apiKey = apiKey, region = selectedProvider.watchRegion, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
-                    else -> TmdbClient.api.getUsTvPremieres(apiKey = apiKey, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
+                when (selectedTab) {
+                    0 -> {
+                        val combined = (TmdbClient.api.getUkCinemaMovies(apiKey = apiKey, startDate = start, endDate = end, page = 1).results +
+                            TmdbClient.api.getUkCinemaMovies(apiKey = apiKey, startDate = start, endDate = end, page = 2).results).distinctBy { it.id }
+                        itemsList = enrichMoviesWithFormats(apiKey, combined.sortedBy { it.rawSortDate })
+                    }
+                    1 -> {
+                        val res = TmdbClient.api.getUsDigitalMovies(apiKey = apiKey, region = selectedProvider.watchRegion, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
+                        itemsList = res.results.sortedBy { it.rawSortDate }
+                    }
+                    else -> {
+                        val res = TmdbClient.api.getUsTvPremieres(apiKey = apiKey, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
+                        val enriched = enrichTvWithStatus(apiKey, res.results, start, end)
+                        itemsList = enriched.sortedBy { it.rawSortDate }
+                    }
                 }
-                val sorted = res.results.sortedBy { it.rawSortDate }
-                itemsList = if (selectedTab == 0) enrichMoviesWithFormats(apiKey, sorted) else sorted
             }
         } catch (e: Exception) {
             errorMessage = e.localizedMessage ?: "Failed to load releases"
@@ -169,7 +195,23 @@ fun MediaReleaseCard(item: MediaItem, showAllFormats: Boolean = false) {
                     Text("Digital VOD: ${item.digitalDate ?: "TBA"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                     Text("Blu-ray: ${item.blurayDate ?: "TBA"}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8), fontWeight = FontWeight.SemiBold)
                 } else {
-                    Text("Release: ${item.displayDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Release: ${item.displayDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+                        if (item.tvStatusBadge != null) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            val badgeColor = if (item.tvStatusBadge == "NEW") Color(0xFFEF4444) else Color(0xFF22C55E)
+                            Text(
+                                text = item.tvStatusBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(badgeColor)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
                 if (item.overview.isNotBlank()) {
                     Spacer(modifier = Modifier.height(6.dp))

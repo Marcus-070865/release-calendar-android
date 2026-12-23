@@ -35,10 +35,12 @@ data class MediaItem(
     val media_type: String? = null,
     val overview: String = "",
     val digitalDate: String? = null,
-    val blurayDate: String? = null
+    val blurayDate: String? = null,
+    val tvStatusBadge: String? = null,
+    val overrideSortDate: String? = null
 ) {
     val displayTitle: String get() = title ?: name ?: "Untitled"
-    val rawSortDate: String get() = release_date?.takeIf { it.isNotBlank() } ?: first_air_date?.takeIf { it.isNotBlank() } ?: "9999-99-99"
+    val rawSortDate: String get() = overrideSortDate ?: release_date?.takeIf { it.isNotBlank() } ?: first_air_date?.takeIf { it.isNotBlank() } ?: "9999-99-99"
     val displayDate: String get() = formatUkDate(rawSortDate.takeUnless { it == "9999-99-99" })
     val fullPosterUrl: String? get() = (poster_path ?: backdrop_path)?.takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/w500$it" }
 }
@@ -83,15 +85,22 @@ interface TmdbService {
         @Query("api_key") apiKey: String,
         @Query("watch_region") watchRegion: String = "US",
         @Query("with_watch_providers") providerId: String? = null,
-        @Query("first_air_date.gte") startDate: String,
-        @Query("first_air_date.lte") endDate: String,
-        @Query("sort_by") sortBy: String = "first_air_date.asc",
+        @Query("air_date.gte") startDate: String,
+        @Query("air_date.lte") endDate: String,
+        @Query("with_original_language") language: String = "en",
+        @Query("sort_by") sortBy: String = "popularity.desc",
         @Query("page") page: Int = 1
     ): MediaResponse
+
+    @GET("tv/{tv_id}")
+    suspend fun getTvDetails(@Path("tv_id") tvId: Int, @Query("api_key") apiKey: String): TvDetailsResponse
 
     @GET("search/multi")
     suspend fun searchMedia(@Query("api_key") apiKey: String, @Query("query") query: String): MediaResponse
 }
+
+data class TvDetailsResponse(val next_episode_to_air: EpisodeInfo?, val last_episode_to_air: EpisodeInfo?)
+data class EpisodeInfo(val air_date: String?, val season_number: Int?, val episode_number: Int?)
 
 object TmdbClient {
     val api: TmdbService by lazy {
