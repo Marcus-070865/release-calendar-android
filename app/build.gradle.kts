@@ -28,26 +28,7 @@ android {
     }
 
     signingConfigs {
-        maybeCreate("release") {
-            val ksPath = System.getenv("KEYSTORE_FILE")
-            if (!ksPath.isNullOrBlank()) {
-                storeFile = file(ksPath)
-                storePassword = System.getenv("KEY_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
-            }
-        }
-    }
-
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
-        }
-    }
-
-    signingConfigs {
-        maybeCreate("release") {
+        maybeCreate("release").apply {
             val ks = System.getenv("KEYSTORE_FILE")
             if (!ks.isNullOrBlank()) {
                 storeFile = file(ks)
