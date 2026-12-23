@@ -214,12 +214,24 @@ fun ReleaseCalendarApp() {
                             selectedProvider.isUk -> listOf("GB", "US")
                             else -> listOf("US")
                         }
-                        val c = regions.flatMap { reg ->
-                            (1..2).flatMap { p ->
+                        val directDigital = regions.flatMap { reg ->
+                            (1..4).flatMap { p ->
                                 TmdbClient.api.getUsDigitalMovies(apiKey, region = reg, watchRegion = reg, providerId = selectedProvider.tmdbId, monetizationTypes = if (selectedProvider.tmdbId != null) "flatrate|rent|buy" else null, startDate = start, endDate = end, page = p).results
                             }
-                        }.distinctBy { it.id }
-                        itemsList = enrichMoviesWithFormats(apiKey, c, preferDigital = true).filter { it.rawSortDate in start..end || it.rawSortDate == "9999-99-99" }.sortedBy { it.rawSortDate }
+                        }
+                        val recentCinemaForPvod = if (selectedProvider == StreamingProvider.ALL) {
+                            val prevStart = selectedMonth.minusMonths(2).atDay(1).toString()
+                            val prevEnd = selectedMonth.atDay(1).minusDays(1).toString()
+                            listOf("GB", "US").flatMap { reg ->
+                                (1..3).flatMap { p ->
+                                    TmdbClient.api.getUkCinemaMovies(apiKey, region = reg, startDate = prevStart, endDate = prevEnd, page = p).results
+                                }
+                            }
+                        } else emptyList()
+                        val c = (directDigital + recentCinemaForPvod).distinctBy { it.id }
+                        itemsList = enrichMoviesWithFormats(apiKey, c, preferDigital = true, targetMonth = selectedMonth)
+                            .filter { it.rawSortDate in start..end }
+                            .sortedBy { it.rawSortDate }
                     }
                     else -> {
                         val isUkTv = selectedTab == 3
