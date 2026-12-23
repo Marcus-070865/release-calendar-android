@@ -230,10 +230,29 @@ fun ReleaseCalendarApp() {
 fun MediaReleaseCard(item: MediaItem, showAllFormats: Boolean = false) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (item.fullPosterUrl != null) {
-                AsyncImage(model = item.fullPosterUrl, contentDescription = item.displayTitle, contentScale = ContentScale.Crop, modifier = Modifier.size(width = 64.dp, height = 96.dp).clip(RoundedCornerShape(8.dp)))
+            var imgFailed by remember(item.id, item.fullPosterUrl) { mutableStateOf(false) }
+            if (item.fullPosterUrl != null && !imgFailed) {
+                AsyncImage(
+                    model = item.fullPosterUrl,
+                    contentDescription = item.displayTitle,
+                    contentScale = ContentScale.Crop,
+                    onError = { imgFailed = true },
+                    modifier = Modifier.size(width = 64.dp, height = 96.dp).clip(RoundedCornerShape(8.dp))
+                )
             } else {
-                Box(modifier = Modifier.size(width = 64.dp, height = 96.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF334155)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Movie, contentDescription = null, tint = Color.LightGray) }
+                Box(
+                    modifier = Modifier.size(width = 64.dp, height = 96.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF334155)).padding(6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = item.displayTitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF94A3B8),
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
