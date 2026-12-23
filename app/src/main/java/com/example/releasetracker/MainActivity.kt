@@ -229,7 +229,7 @@ fun ReleaseCalendarApp() {
                             }
                         } else emptyList()
                         val c = (directDigital + recentCinemaForPvod).distinctBy { it.id }
-                        itemsList = enrichMoviesWithFormats(apiKey, c, preferDigital = true, targetMonth = selectedMonth)
+                        itemsList = enrichMoviesWithFormats(apiKey, c, preferDigital = true)
                             .filter { it.rawSortDate in start..end }
                             .sortedBy { it.rawSortDate }
                     }
