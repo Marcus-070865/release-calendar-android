@@ -38,8 +38,21 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
-suspend fun fetchDvdReleaseDatesSite(title: String, year: String?): Pair<String?, String?> = withContext(Dispatchers.IO) {
+object AppCache {
+    val movieFormats = ConcurrentHashMap<Int, Triple<String, String, String?>>()
+    val dvdSiteCache = ConcurrentHashMap<String, Pair<String?, String?>>()
+    val imdbPosterCache = ConcurrentHashMap<String, String>()
+    val tvDetailsCache = ConcurrentHashMap<Int, TvDetailsResponse>()
+    val tvSeasonCache = ConcurrentHashMap<String, List<EpisodeInfo>>()
+    val netSemaphore = Semaphore(6)
+}
+
+
+suspend fun fetchDvdReleaseDatesSite(title: String, year: String?): Pair<String?, String?> = AppCache.dvdSiteCache[title] ?: AppCache.netSemaphore.withPermit { withContext(Dispatchers.IO) {
     try {
         val base = "https://www.dvdsreleasedates.com"
         val ddg = "https://html.duckduckgo.com/html/?q="
@@ -78,9 +91,9 @@ suspend fun fetchDvdReleaseDatesSite(title: String, year: String?): Pair<String?
             ?: parse(Regex("available on Digital HD[^.]{0,80}on\\s+$dp", RegexOption.IGNORE_CASE))
         val blu = parse(Regex("Blu-ray(?: \\+ Digital)?(?:\\s+UPC:[^R]+)?\\s+Release Date\\s+$dp", RegexOption.IGNORE_CASE))
             ?: parse(Regex("DVD(?:\\s+UPC:[^R]+)?\\s+Release Date\\s+$dp", RegexOption.IGNORE_CASE))
-        Pair(dig, blu)
+        Pair(dig, blu).also { AppCache.dvdSiteCache[title] = it }
     } catch (_: Exception) { Pair(null, null) }
-}
+} }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -204,7 +217,7 @@ fun ReleaseCalendarApp() {
                 val end = selectedMonth.atEndOfMonth().toString()
                 when (selectedTab) {
                     0 -> {
-                        val c = (1..4).flatMap { TmdbClient.api.getUkCinemaMovies(apiKey, startDate = start, endDate = end, page = it).results }.distinctBy { it.id }
+                        val c = (1..3).flatMap { TmdbClient.api.getUkCinemaMovies(apiKey, startDate = start, endDate = end, page = it).results }.distinctBy { it.id }
                         itemsList = enrichMoviesWithFormats(apiKey, c, preferUkCinema = true).filter { it.rawSortDate in start..end || it.rawSortDate == "9999-99-99" }.sortedBy { it.rawSortDate }
                     }
                     1 -> {
@@ -215,7 +228,7 @@ fun ReleaseCalendarApp() {
                             else -> listOf("US")
                         }
                         val directDigital = regions.flatMap { reg ->
-                            (1..4).flatMap { p ->
+                            (1..2).flatMap { p ->
                                 TmdbClient.api.getUsDigitalMovies(apiKey, region = reg, watchRegion = reg, providerId = selectedProvider.tmdbId, monetizationTypes = if (selectedProvider.tmdbId != null) "flatrate|rent|buy" else null, startDate = start, endDate = end, page = p).results
                             }
                         }
@@ -223,7 +236,7 @@ fun ReleaseCalendarApp() {
                             val prevStart = selectedMonth.minusMonths(2).atDay(1).toString()
                             val prevEnd = selectedMonth.atDay(1).minusDays(1).toString()
                             listOf("GB", "US").flatMap { reg ->
-                                (1..3).flatMap { p ->
+                                (1..2).flatMap { p ->
                                     TmdbClient.api.getUkCinemaMovies(apiKey, region = reg, startDate = prevStart, endDate = prevEnd, page = p).results
                                 }
                             }
