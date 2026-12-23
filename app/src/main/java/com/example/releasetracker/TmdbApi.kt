@@ -8,11 +8,11 @@ import retrofit2.http.Query
 enum class StreamingProvider(val label: String, val tmdbId: String?) {
     ALL("All Platforms", null),
     NETFLIX("Netflix", "8"),
-    PRIME("Prime Video", "9"),
+    PRIME("Prime / Amazon VOD", "9|10"),
     DISNEY("Disney+", "337"),
     MAX("Max", "1899"),
     HULU("Hulu", "15"),
-    APPLE_TV("Apple TV+", "350"),
+    APPLE_TV("Apple TV", "350|2"),
     PARAMOUNT("Paramount+", "531"),
     PEACOCK("Peacock", "386")
 }
@@ -36,16 +36,43 @@ data class MediaItem(
 
 interface TmdbService {
     @GET("discover/movie")
-    suspend fun getUkCinemaMovies(@Query("api_key") apiKey: String, @Query("region") region: String = "GB", @Query("with_release_type") releaseType: Int = 3, @Query("primary_release_date.gte") startDate: String, @Query("primary_release_date.lte") endDate: String, @Query("sort_by") sortBy: String = "primary_release_date.asc"): MediaResponse
+    suspend fun getUkCinemaMovies(
+        @Query("api_key") apiKey: String,
+        @Query("region") region: String = "GB",
+        @Query("with_release_type") releaseType: Int = 3,
+        @Query("primary_release_date.gte") startDate: String,
+        @Query("primary_release_date.lte") endDate: String,
+        @Query("sort_by") sortBy: String = "primary_release_date.asc"
+    ): MediaResponse
 
     @GET("discover/movie")
-    suspend fun getUsDigitalMovies(@Query("api_key") apiKey: String, @Query("region") region: String = "US", @Query("watch_region") watchRegion: String = "US", @Query("with_release_type") releaseType: Int = 4, @Query("with_watch_providers") providerId: String? = null, @Query("release_date.gte") startDate: String, @Query("release_date.lte") endDate: String, @Query("sort_by") sortBy: String = "release_date.asc"): MediaResponse
+    suspend fun getUsDigitalMovies(
+        @Query("api_key") apiKey: String,
+        @Query("region") region: String = "US",
+        @Query("watch_region") watchRegion: String = "US",
+        @Query("with_release_type") releaseType: String = "4",
+        @Query("with_watch_providers") providerId: String? = null,
+        @Query("with_watch_monetization_types") monetizationTypes: String? = "flatrate|rent|buy",
+        @Query("release_date.gte") startDate: String,
+        @Query("release_date.lte") endDate: String,
+        @Query("sort_by") sortBy: String = "popularity.desc"
+    ): MediaResponse
 
     @GET("discover/tv")
-    suspend fun getUsTvPremieres(@Query("api_key") apiKey: String, @Query("watch_region") watchRegion: String = "US", @Query("with_watch_providers") providerId: String? = null, @Query("first_air_date.gte") startDate: String, @Query("first_air_date.lte") endDate: String, @Query("sort_by") sortBy: String = "first_air_date.asc"): MediaResponse
+    suspend fun getUsTvPremieres(
+        @Query("api_key") apiKey: String,
+        @Query("watch_region") watchRegion: String = "US",
+        @Query("with_watch_providers") providerId: String? = null,
+        @Query("first_air_date.gte") startDate: String,
+        @Query("first_air_date.lte") endDate: String,
+        @Query("sort_by") sortBy: String = "popularity.desc"
+    ): MediaResponse
 
     @GET("search/multi")
-    suspend fun searchMedia(@Query("api_key") apiKey: String, @Query("query") query: String): MediaResponse
+    suspend fun searchMedia(
+        @Query("api_key") apiKey: String,
+        @Query("query") query: String
+    ): MediaResponse
 }
 
 object TmdbClient {
