@@ -42,19 +42,29 @@ import java.util.Locale
 suspend fun fetchDvdReleaseDatesSite(title: String, year: String?): Pair<String?, String?> = withContext(Dispatchers.IO) {
     try {
         val base = "https://www.dvdsreleasedates.com"
-        val q = URLEncoder.encode(title, "UTF-8")
-        val sc = (URL("$base/search/?q=$q").openConnection() as HttpURLConnection).apply {
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36")
-            connectTimeout = 4500; readTimeout = 4500
-        }
-        val sHtml = sc.inputStream.bufferedReader().readText()
+        val ddg = "https://html.duckduckgo.com/html/?q="
         val slug = title.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
-        val path = Regex("href=\"(/movies/\\d+/$slug[^\"]*)\"", RegexOption.IGNORE_CASE).find(sHtml)?.groupValues?.get(1)
-            ?: Regex("href=\"(/movies/\\d+/[^\"]+)\"").find(sHtml)?.groupValues?.get(1)
-            ?: return@withContext Pair(null, null)
+        var movieUrl: String? = null
 
-        val mc = (URL("$base$path").openConnection() as HttpURLConnection).apply {
+        for (searchUrl in listOf("$base/search.php?q=${URLEncoder.encode(title, "UTF-8")}", "$ddg${URLEncoder.encode("site:https://dvdsreleasedates.com $title", "UTF-8")}")) {
+            try {
+                val c = (URL(searchUrl).openConnection() as HttpURLConnection).apply {
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36")
+                    setRequestProperty("Accept", "text/html,application/xhtml+xml")
+                    connectTimeout = 4500; readTimeout = 4500
+                }
+                val html = c.inputStream.bufferedReader().readText()
+                val exact = Regex("(?:https?://www\\.dvdsreleasedates\\.com)?(/movies/\\d+/$slug[^\"&\\s]*)", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
+                val anyMovie = Regex("(?:https?://www\\.dvdsreleasedates\\.com)?(/movies/\\d+/[^\"&\\s]+)", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
+                val path = exact ?: anyMovie
+                if (path != null) { movieUrl = "$base$path"; break }
+            } catch (_: Exception) {}
+        }
+
+        val target = movieUrl ?: return@withContext Pair(null, null)
+        val mc = (URL(target).openConnection() as HttpURLConnection).apply {
             setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36")
+            setRequestProperty("Accept", "text/html,application/xhtml+xml")
             connectTimeout = 4500; readTimeout = 4500
         }
         val plain = mc.inputStream.bufferedReader().readText().replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ")
@@ -65,7 +75,7 @@ suspend fun fetchDvdReleaseDatesSite(title: String, year: String?): Pair<String?
             return try { LocalDate.parse(raw, DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)).toString() } catch (_: Exception) { null }
         }
         val dig = parse(Regex("Digital HD\\s+Release Date\\s+$dp", RegexOption.IGNORE_CASE))
-            ?: parse(Regex("available on Digital HD[^.]{0,60}on\\s+$dp", RegexOption.IGNORE_CASE))
+            ?: parse(Regex("available on Digital HD[^.]{0,80}on\\s+$dp", RegexOption.IGNORE_CASE))
         val blu = parse(Regex("Blu-ray(?: \\+ Digital)?(?:\\s+UPC:[^R]+)?\\s+Release Date\\s+$dp", RegexOption.IGNORE_CASE))
             ?: parse(Regex("DVD(?:\\s+UPC:[^R]+)?\\s+Release Date\\s+$dp", RegexOption.IGNORE_CASE))
         Pair(dig, blu)
