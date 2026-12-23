@@ -50,8 +50,8 @@ suspend fun enrichMoviesWithFormats(apiKey: String, movies: List<MediaItem>): Li
                 val gbEntries = res.results.find { it.iso_3166_1 == "GB" }?.release_dates.orEmpty()
                 val usEntries = res.results.find { it.iso_3166_1 == "US" }?.release_dates.orEmpty()
                 val combined = gbEntries + usEntries
-                val digital = combined.firstOrNull { it.type == 4 }?.release_date?.take(10)
-                val bluray = combined.firstOrNull { it.type == 5 }?.release_date?.take(10)
+                val digital = formatUkDate(combined.firstOrNull { it.type == 4 }?.release_date)
+                val bluray = formatUkDate(combined.firstOrNull { it.type == 5 }?.release_date)
                 item.copy(digitalDate = digital, blurayDate = bluray)
             } catch (_: Exception) {
                 item
@@ -89,11 +89,11 @@ fun ReleaseCalendarApp() {
                 val start = selectedMonth.atDay(1).toString()
                 val end = selectedMonth.atEndOfMonth().toString()
                 val res = when (selectedTab) {
-                    0 -> TmdbClient.api.getUkCinemaMovies(apiKey = apiKey, startDate = start, endDate = end)
+                    0 -> MediaResponse((TmdbClient.api.getUkCinemaMovies(apiKey = apiKey, startDate = start, endDate = end, page = 1).results + TmdbClient.api.getUkCinemaMovies(apiKey = apiKey, startDate = start, endDate = end, page = 2).results).distinctBy { it.id })
                     1 -> TmdbClient.api.getUsDigitalMovies(apiKey = apiKey, region = selectedProvider.watchRegion, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
                     else -> TmdbClient.api.getUsTvPremieres(apiKey = apiKey, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
                 }
-                val sorted = res.results.sortedBy { it.displayDate }
+                val sorted = res.results.sortedBy { it.rawSortDate }
                 itemsList = if (selectedTab == 0) enrichMoviesWithFormats(apiKey, sorted) else sorted
             }
         } catch (e: Exception) {
