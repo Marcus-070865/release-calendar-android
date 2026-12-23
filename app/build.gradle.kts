@@ -28,7 +28,7 @@ android {
     }
 
     signingConfigs {
-        create("release") {
+        maybeCreate("release") {
             val ksPath = System.getenv("KEYSTORE_FILE")
             if (!ksPath.isNullOrBlank()) {
                 storeFile = file(ksPath)
@@ -47,7 +47,7 @@ android {
     }
 
     signingConfigs {
-        create("release") {
+        maybeCreate("release") {
             val ks = System.getenv("KEYSTORE_FILE")
             if (!ks.isNullOrBlank()) {
                 storeFile = file(ks)
