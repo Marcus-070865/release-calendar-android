@@ -32,15 +32,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            val customDarkColors = darkColorScheme(
-                background = Color(0xFF0F172A),
-                surface = Color(0xFF1E293B),
-                primary = Color(0xFF22D3EE),
-                secondary = Color(0xFFFACC15)
-            )
-            MaterialTheme(colorScheme = customDarkColors) {
-                ReleaseCalendarApp()
-            }
+            val customDarkColors = darkColorScheme(background = Color(0xFF0F172A), surface = Color(0xFF1E293B), primary = Color(0xFF22D3EE), secondary = Color(0xFFFACC15))
+            MaterialTheme(colorScheme = customDarkColors) { ReleaseCalendarApp() }
         }
     }
 }
@@ -49,18 +42,110 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun ReleaseCalendarApp() {
     val apiKey = BuildConfig.TMDB_API_KEY
-    val rollingMonths = remember {
-        val current = YearMonth.now()
-        listOf(current, current.plusMonths(1), current.plusMonths(2))
-    }
-
+    val rollingMonths = remember { val c = YearMonth.now(); listOf(c, c.plusMonths(1), c.plusMonths(2)) }
     var selectedMonth by remember { mutableStateOf(rollingMonths.first()) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var selectedProvider by remember { mutableStateOf(StreamingProvider.ALL) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchActive by remember { mutableStateOf(false) }
-
     var itemsList by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    val tabs = listOf("UK Cinema", "US Digital", "US TV")
+    val monthFormatter = remember { DateTimeFormatter.ofPattern("MMM yyyy") }
 
+    LaunchedEffect(selectedMonth, selectedTab, selectedProvider, searchQuery, isSearchActive) {
+        isLoading = true
+        errorMessage = null
+        try {
+            if (isSearchActive && searchQuery.isNotBlank()) {
+                delay(350)
+                val res = TmdbClient.api.searchMedia(apiKey = apiKey, query = searchQuery.trim())
+                itemsList = res.results.filter { it.media_type == "movie" || it.media_type == "tv" || it.media_type == null }
+            } else {
+                val start = selectedMonth.atDay(1).toString()
+                val end = selectedMonth.atEndOfMonth().toString()
+                val res = when (selectedTab) {
+                    0 -> TmdbClient.api.getUkCinemaMovies(apiKey = apiKey, startDate = start, endDate = end)
+                    1 -> TmdbClient.api.getUsDigitalMovies(apiKey = apiKey, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
+                    else -> TmdbClient.api.getUsTvPremieres(apiKey = apiKey, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
+                }
+                itemsList = res.results
+            }
+        } catch (e: Exception) {
+            errorMessage = e.localizedMessage ?: "Failed to load releases"
+            itemsList = emptyList()
+        } finally {
+            isLoading = false
+        }
+    }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = Color.White),
+                title = {
+                    if (isSearchActive) {
+                        OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, placeholder = { Text("Search movies & TV...") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    } else {
+                        Text("Release Calendar", fontWeight = FontWeight.Bold)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { isSearchActive = !isSearchActive; if (!isSearchActive) searchQuery = "" }) {
+                        Icon(if (isSearchActive) Icons.Default.Close else Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            if (!isSearchActive) {
+                TabRow(selectedTabIndex = selectedTab, containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.primary) {
+                    tabs.forEachIndexed { index, title -> Tab(selected = selectedTab == index, onClick = { selectedTab = index }, text = { Text(title, fontWeight = FontWeight.SemiBold) }) }
+                }
+                LazyRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(rollingMonths) { month -> FilterChip(selected = selectedMonth == month, onClick = { selectedMonth = month }, label = { Text(month.format(monthFormatter)) }) }
+                }
+                if (selectedTab != 0) {
+                    LazyRow(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(StreamingProvider.entries) { provider -> FilterChip(selected = selectedProvider == provider, onClick = { selectedProvider = provider }, label = { Text(provider.label) }) }
+                    }
+                }
+            }
+            Box(modifier = Modifier.fillMaxSize()) {
+                when {
+                    isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.primary)
+                    errorMessage != null -> Text("Error: $errorMessage", color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
+                    itemsList.isEmpty() -> Text("No releases found.", color = Color.LightGray, modifier = Modifier.align(Alignment.Center))
+                    else -> LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(itemsList, key = { "${it.id}-${it.displayTitle}" }) { item -> MediaReleaseCard(item) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MediaReleaseCard(item: MediaItem) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (item.fullPosterUrl != null) {
+                AsyncImage(model = item.fullPosterUrl, contentDescription = item.displayTitle, contentScale = ContentScale.Crop, modifier = Modifier.size(width = 64.dp, height = 96.dp).clip(RoundedCornerShape(8.dp)))
+            } else {
+                Box(modifier = Modifier.size(width = 64.dp, height = 96.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF334155)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Movie, contentDescription = null, tint = Color.LightGray) }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(item.displayTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("Release: ${item.displayDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+                if (item.overview.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(item.overview, style = MaterialTheme.typography.bodySmall, color = Color.LightGray, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}

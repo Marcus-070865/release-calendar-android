@@ -30,58 +30,26 @@ data class MediaItem(
     val overview: String = ""
 ) {
     val displayTitle: String get() = title ?: name ?: "Untitled"
-    val displayDate: String get() = release_date?.takeIf { it.isNotBlank() }
-        ?: first_air_date?.takeIf { it.isNotBlank() }
-        ?: "TBA"
-    val fullPosterUrl: String? get() = poster_path?.let { "https://tmdb.org" }
+    val displayDate: String get() = release_date?.takeIf { it.isNotBlank() } ?: first_air_date?.takeIf { it.isNotBlank() } ?: "TBA"
+    val fullPosterUrl: String? get() = poster_path?.let { "https://image.tmdb.org/t/p/w500$it" }
 }
 
 interface TmdbService {
     @GET("discover/movie")
-    suspend fun getUkCinemaMovies(
-        @Query("api_key") apiKey: String,
-        @Query("region") region: String = "GB",
-        @Query("with_release_type") releaseType: Int = 3,
-        @Query("primary_release_date.gte") startDate: String,
-        @Query("primary_release_date.lte") endDate: String,
-        @Query("sort_by") sortBy: String = "primary_release_date.asc"
-    ): MediaResponse
+    suspend fun getUkCinemaMovies(@Query("api_key") apiKey: String, @Query("region") region: String = "GB", @Query("with_release_type") releaseType: Int = 3, @Query("primary_release_date.gte") startDate: String, @Query("primary_release_date.lte") endDate: String, @Query("sort_by") sortBy: String = "primary_release_date.asc"): MediaResponse
 
     @GET("discover/movie")
-    suspend fun getUsDigitalMovies(
-        @Query("api_key") apiKey: String,
-        @Query("region") region: String = "US",
-        @Query("watch_region") watchRegion: String = "US",
-        @Query("with_release_type") releaseType: Int = 4,
-        @Query("with_watch_providers") providerId: String? = null,
-        @Query("release_date.gte") startDate: String,
-        @Query("release_date.lte") endDate: String,
-        @Query("sort_by") sortBy: String = "release_date.asc"
-    ): MediaResponse
+    suspend fun getUsDigitalMovies(@Query("api_key") apiKey: String, @Query("region") region: String = "US", @Query("watch_region") watchRegion: String = "US", @Query("with_release_type") releaseType: Int = 4, @Query("with_watch_providers") providerId: String? = null, @Query("release_date.gte") startDate: String, @Query("release_date.lte") endDate: String, @Query("sort_by") sortBy: String = "release_date.asc"): MediaResponse
 
     @GET("discover/tv")
-    suspend fun getUsTvPremieres(
-        @Query("api_key") apiKey: String,
-        @Query("watch_region") watchRegion: String = "US",
-        @Query("with_watch_providers") providerId: String? = null,
-        @Query("first_air_date.gte") startDate: String,
-        @Query("first_air_date.lte") endDate: String,
-        @Query("sort_by") sortBy: String = "first_air_date.asc"
-    ): MediaResponse
+    suspend fun getUsTvPremieres(@Query("api_key") apiKey: String, @Query("watch_region") watchRegion: String = "US", @Query("with_watch_providers") providerId: String? = null, @Query("first_air_date.gte") startDate: String, @Query("first_air_date.lte") endDate: String, @Query("sort_by") sortBy: String = "first_air_date.asc"): MediaResponse
 
     @GET("search/multi")
-    suspend fun searchMedia(
-        @Query("api_key") apiKey: String,
-        @Query("query") query: String
-    ): MediaResponse
+    suspend fun searchMedia(@Query("api_key") apiKey: String, @Query("query") query: String): MediaResponse
 }
 
 object TmdbClient {
     val api: TmdbService by lazy {
-        Retrofit.Builder()
-            .baseUrl("https://themoviedb.org")
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(TmdbService::class.java)
+        Retrofit.Builder().baseUrl("https://api.themoviedb.org/3/").addConverterFactory(GsonConverterFactory.create()).build().create(TmdbService::class.java)
     }
 }
