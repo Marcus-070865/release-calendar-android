@@ -56,16 +56,20 @@ interface TmdbService {
     suspend fun getUsDigitalMovies(@Query("api_key") apiKey: String, @Query("region") region: String = "US", @Query("watch_region") watchRegion: String = "US", @Query("with_release_type") releaseType: String = "4", @Query("with_watch_providers") providerId: String? = null, @Query("with_watch_monetization_types") monetizationTypes: String? = "flatrate|rent|buy", @Query("release_date.gte") startDate: String, @Query("release_date.lte") endDate: String, @Query("sort_by") sortBy: String = "popularity.desc", @Query("page") page: Int = 1): MediaResponse
 
     @GET("discover/tv")
-    suspend fun getUsTvPremieres(@Query("api_key") apiKey: String, @Query("watch_region") watchRegion: String = "US", @Query("with_watch_providers") providerId: String? = null, @Query("air_date.gte") startDate: String, @Query("air_date.lte") endDate: String, @Query("with_original_language") language: String = "en", @Query("sort_by") sortBy: String = "popularity.desc", @Query("page") page: Int = 1): MediaResponse
+    suspend fun getUsTvPremieres(@Query("api_key") apiKey: String, @Query("watch_region") watchRegion: String = "US", @Query("with_watch_providers") providerId: String? = null, @Query("air_date.gte") startDate: String, @Query("air_date.lte") endDate: String, @Query("with_original_language") language: String = "en", @Query("without_genres") withoutGenres: String = "10763,10767", @Query("sort_by") sortBy: String = "popularity.desc", @Query("page") page: Int = 1): MediaResponse
 
     @GET("tv/{tv_id}")
     suspend fun getTvDetails(@Path("tv_id") tvId: Int, @Query("api_key") apiKey: String): TvDetailsResponse
+
+    @GET("tv/{tv_id}/season/{season_number}")
+    suspend fun getTvSeasonDetails(@Path("tv_id") tvId: Int, @Path("season_number") seasonNumber: Int, @Query("api_key") apiKey: String): TvSeasonResponse
 
     @GET("search/multi")
     suspend fun searchMedia(@Query("api_key") apiKey: String, @Query("query") query: String): MediaResponse
 }
 
 data class TvDetailsResponse(val next_episode_to_air: EpisodeInfo?, val last_episode_to_air: EpisodeInfo?, val seasons: List<SeasonSummary>? = null)
+data class TvSeasonResponse(val season_number: Int?, val episodes: List<EpisodeInfo>? = null)
 data class EpisodeInfo(val air_date: String?, val season_number: Int?, val episode_number: Int?, val episode_type: String? = null)
 data class SeasonSummary(val season_number: Int, val episode_count: Int)
 

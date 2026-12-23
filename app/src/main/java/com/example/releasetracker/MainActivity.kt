@@ -71,21 +71,42 @@ suspend fun enrichTvReleases(apiKey: String, shows: List<MediaItem>, startDate: 
     shows.map { item ->
         async {
             val firstAir = item.first_air_date.orEmpty()
-            val isNew = firstAir in startDate..endDate
+            val isNewSeries = firstAir in startDate..endDate
             try {
                 val d = TmdbClient.api.getTvDetails(tvId = item.id, apiKey = apiKey)
-                val ep = listOfNotNull(d.next_episode_to_air, d.last_episode_to_air).firstOrNull { it.air_date != null && it.air_date in startDate..endDate }
-                val sNum = ep?.season_number ?: if (isNew) 1 else null
-                val eNum = ep?.episode_number ?: if (isNew) 1 else null
+                val targetSeason = d.seasons?.filter { it.season_number > 0 }?.maxByOrNull { it.season_number }
+                val seasonEpisodes = if (targetSeason != null) {
+                    try { TmdbClient.api.getTvSeasonDetails(item.id, targetSeason.season_number, apiKey).episodes.orEmpty() } catch (_: Exception) { emptyList() }
+                } else emptyList()
+
+                val allCandidates = seasonEpisodes + listOfNotNull(d.next_episode_to_air, d.last_episode_to_air)
+                val ep = allCandidates.firstOrNull { it.air_date != null && it.air_date in startDate..endDate && (it.episode_number == 1 || it.episode_type == "finale" || (targetSeason != null && targetSeason.episode_count > 1 && it.episode_number == targetSeason.episode_count)) }
+                    ?: allCandidates.firstOrNull { it.air_date != null && it.air_date in startDate..endDate }
+
+                val sNum = ep?.season_number ?: if (isNewSeries) 1 else null
+                val eNum = ep?.episode_number ?: if (isNewSeries) 1 else null
                 val epLabel = if (sNum != null && eNum != null) "S$sNum E$eNum" else null
-                val totalEps = d.seasons?.find { it.season_number == sNum }?.episode_count
+                val totalEps = targetSeason?.takeIf { it.season_number == sNum }?.episode_count
                 val isFinale = ep?.episode_type == "finale" || (eNum != null && totalEps != null && totalEps > 1 && eNum == totalEps)
+
                 when {
-                    isNew -> item.copy(tvStatusBadge = "NEW", tvEpisodeLabel = epLabel, isSeasonFinale = isFinale, overrideSortDate = ep?.air_date ?: firstAir)
-                    ep != null && (eNum == 1 || isFinale) -> item.copy(tvStatusBadge = if (eNum == 1) "RETURNING" else null, tvEpisodeLabel = epLabel, isSeasonFinale = isFinale, overrideSortDate = ep.air_date)
+                    isNewSeries && (sNum == null || sNum == 1) && (eNum == null || eNum == 1) -> item.copy(
+                        tvStatusBadge = "NEW",
+                        tvEpisodeLabel = epLabel ?: "S1 E1",
+                        isSeasonFinale = isFinale,
+                        overrideSortDate = ep?.air_date ?: firstAir
+                    )
+                    ep != null && (eNum == 1 || isFinale) -> item.copy(
+                        tvStatusBadge = if (eNum == 1 && (sNum ?: 1) > 1) "RETURNING" else if (eNum == 1 && sNum == 1) "NEW" else null,
+                        tvEpisodeLabel = epLabel,
+                        isSeasonFinale = isFinale,
+                        overrideSortDate = ep.air_date
+                    )
                     else -> null
                 }
-            } catch (_: Exception) { if (isNew) item.copy(tvStatusBadge = "NEW", tvEpisodeLabel = "S1 E1", overrideSortDate = firstAir) else null }
+            } catch (_: Exception) {
+                if (isNewSeries) item.copy(tvStatusBadge = "NEW", tvEpisodeLabel = "S1 E1", overrideSortDate = firstAir) else null
+            }
         }
     }.awaitAll().filterNotNull()
 }
@@ -128,7 +149,7 @@ fun ReleaseCalendarApp() {
                         itemsList = enrichMoviesWithFormats(apiKey, c, preferDigital = true).filter { it.rawSortDate in start..end || it.rawSortDate == "9999-99-99" }.sortedBy { it.rawSortDate }
                     }
                     else -> {
-                        val c = (1..3).flatMap { TmdbClient.api.getUsTvPremieres(apiKey, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end, page = it).results }.distinctBy { it.id }
+                        val c = (1..4).flatMap { TmdbClient.api.getUsTvPremieres(apiKey, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end, page = it).results }.distinctBy { it.id }
                         itemsList = enrichTvReleases(apiKey, c, start, end).sortedBy { it.rawSortDate }
                     }
                 }
