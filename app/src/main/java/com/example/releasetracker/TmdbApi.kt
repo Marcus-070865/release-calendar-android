@@ -69,7 +69,7 @@ interface TmdbService {
         @Query("with_watch_monetization_types") monetizationTypes: String? = "flatrate|rent|buy",
         @Query("release_date.gte") startDate: String,
         @Query("release_date.lte") endDate: String,
-        @Query("sort_by") sortBy: String = "popularity.desc"
+        @Query("sort_by") sortBy: String = "first_air_date.asc"
     ): MediaResponse
 
     @GET("discover/tv")
@@ -79,7 +79,7 @@ interface TmdbService {
         @Query("with_watch_providers") providerId: String? = null,
         @Query("first_air_date.gte") startDate: String,
         @Query("first_air_date.lte") endDate: String,
-        @Query("sort_by") sortBy: String = "popularity.desc"
+        @Query("sort_by") sortBy: String = "first_air_date.asc"
     ): MediaResponse
 
     @GET("search/multi")

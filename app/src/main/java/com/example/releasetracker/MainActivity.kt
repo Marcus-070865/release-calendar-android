@@ -93,7 +93,8 @@ fun ReleaseCalendarApp() {
                     1 -> TmdbClient.api.getUsDigitalMovies(apiKey = apiKey, region = selectedProvider.watchRegion, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
                     else -> TmdbClient.api.getUsTvPremieres(apiKey = apiKey, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
                 }
-                itemsList = if (selectedTab == 0) enrichMoviesWithFormats(apiKey, res.results) else res.results
+                val sorted = res.results.sortedBy { it.displayDate }
+                itemsList = if (selectedTab == 0) enrichMoviesWithFormats(apiKey, sorted) else sorted
             }
         } catch (e: Exception) {
             errorMessage = e.localizedMessage ?: "Failed to load releases"
