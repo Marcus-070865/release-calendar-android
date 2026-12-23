@@ -47,10 +47,10 @@ interface TmdbService {
     suspend fun getUkCinemaMovies(
         @Query("api_key") apiKey: String,
         @Query("region") region: String = "GB",
-        @Query("with_release_type") releaseType: Int = 3,
-        @Query("primary_release_date.gte") startDate: String,
-        @Query("primary_release_date.lte") endDate: String,
-        @Query("sort_by") sortBy: String = "primary_release_date.asc"
+        @Query("with_release_type") releaseType: String = "3|2",
+        @Query("release_date.gte") startDate: String,
+        @Query("release_date.lte") endDate: String,
+        @Query("sort_by") sortBy: String = "release_date.asc"
     ): MediaResponse
 
     @GET("movie/{movie_id}/release_dates")
@@ -69,7 +69,7 @@ interface TmdbService {
         @Query("with_watch_monetization_types") monetizationTypes: String? = "flatrate|rent|buy",
         @Query("release_date.gte") startDate: String,
         @Query("release_date.lte") endDate: String,
-        @Query("sort_by") sortBy: String = "first_air_date.asc"
+        @Query("sort_by") sortBy: String = "release_date.asc"
     ): MediaResponse
 
     @GET("discover/tv")
