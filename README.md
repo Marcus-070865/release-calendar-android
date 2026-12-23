@@ -1,6 +1,6 @@
-# Release Calendar (Android)
+# ScreenPulse (Android)
 
-**Release Calendar** tracks upcoming and recent movie and TV release dates across **UK cinemas, Digital VOD, US TV, and UK TV** over a rolling three-month window.
+**ScreenPulse** tracks upcoming and recent movie and TV release dates across **UK cinemas, Digital VOD, US TV, and UK TV** over a rolling three-month window.
 
 ## Download & Install
 1. Visit the **[Latest Release](../../releases/latest)** page.
