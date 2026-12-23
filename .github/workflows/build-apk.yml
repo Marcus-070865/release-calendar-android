@@ -18,10 +18,15 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v5
-      - name: Decode Signing Keystore
+      - name: Decode & Normalize Signing Keystore
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-        run: echo "$SIGNING_KEY" | base64 -d > release-key.jks
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$SIGNING_KEY" | base64 -d > raw-key.jks
+          keytool -J-Dkeystore.pkcs12.legacy -importkeystore \
+            -srckeystore raw-key.jks -srcstorepass "$KEY_PASSWORD" \
+            -destkeystore release-key.jks -deststoretype PKCS12 -deststorepass "$KEY_PASSWORD"
       - name: Build Signed Release APK
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
