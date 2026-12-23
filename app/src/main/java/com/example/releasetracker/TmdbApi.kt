@@ -22,75 +22,41 @@ enum class StreamingProvider(val label: String, val tmdbId: String?, val watchRe
 data class MediaResponse(val results: List<MediaItem>)
 data class ReleaseDatesResponse(val results: List<CountryRelease>)
 data class CountryRelease(val iso_3166_1: String, val release_dates: List<ReleaseDateEntry>)
-data class ReleaseDateEntry(val release_date: String, val type: Int)
+data class ReleaseDateEntry(val release_date: String, val type: Int, val note: String? = null)
 
 data class MediaItem(
-    val id: Int,
-    val title: String? = null,
-    val name: String? = null,
-    val release_date: String? = null,
-    val first_air_date: String? = null,
-    val poster_path: String? = null,
-    val backdrop_path: String? = null,
-    val media_type: String? = null,
-    val overview: String = "",
-    val digitalDate: String? = null,
-    val blurayDate: String? = null,
-    val tvStatusBadge: String? = null,
-    val overrideSortDate: String? = null
+    val id: Int, val title: String? = null, val name: String? = null,
+    val release_date: String? = null, val first_air_date: String? = null,
+    val poster_path: String? = null, val backdrop_path: String? = null,
+    val media_type: String? = null, val overview: String = "",
+    val digitalDate: String? = null, val blurayDate: String? = null,
+    val tvStatusBadge: String? = null, val tvEpisodeLabel: String? = null,
+    val isSeasonFinale: Boolean = false, val overrideSortDate: String? = null
 ) {
     val displayTitle: String get() = title ?: name ?: "Untitled"
     val rawSortDate: String get() = overrideSortDate ?: release_date?.takeIf { it.isNotBlank() } ?: first_air_date?.takeIf { it.isNotBlank() } ?: "9999-99-99"
-    val displayDate: String get() = formatUkDate(rawSortDate.takeUnless { it == "9999-99-99" })
+    val displayDate: String get() = if (rawSortDate == "9999-99-99") "TBA" else formatUkDate(rawSortDate)
     val fullPosterUrl: String? get() = (poster_path ?: backdrop_path)?.takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/w500$it" }
 }
 
 fun formatUkDate(isoDate: String?): String {
     if (isoDate.isNullOrBlank()) return "TBA"
-    val parts = isoDate.take(10).split("-")
-    return if (parts.size == 3) "${parts[2]}-${parts[1]}-${parts[0]}" else isoDate
+    val p = isoDate.take(10).split("-")
+    return if (p.size == 3) "${p[2]}-${p[1]}-${p[0]}" else isoDate
 }
 
 interface TmdbService {
     @GET("discover/movie")
-    suspend fun getUkCinemaMovies(
-        @Query("api_key") apiKey: String,
-        @Query("region") region: String = "GB",
-        @Query("with_release_type") releaseType: String = "3|2",
-        @Query("release_date.gte") startDate: String,
-        @Query("release_date.lte") endDate: String,
-        @Query("sort_by") sortBy: String = "release_date.asc",
-        @Query("page") page: Int = 1
-    ): MediaResponse
+    suspend fun getUkCinemaMovies(@Query("api_key") apiKey: String, @Query("region") region: String = "GB", @Query("with_release_type") releaseType: String = "3|2", @Query("release_date.gte") startDate: String, @Query("release_date.lte") endDate: String, @Query("sort_by") sortBy: String = "popularity.desc", @Query("page") page: Int = 1): MediaResponse
 
     @GET("movie/{movie_id}/release_dates")
     suspend fun getMovieReleaseDates(@Path("movie_id") movieId: Int, @Query("api_key") apiKey: String): ReleaseDatesResponse
 
     @GET("discover/movie")
-    suspend fun getUsDigitalMovies(
-        @Query("api_key") apiKey: String,
-        @Query("region") region: String = "US",
-        @Query("watch_region") watchRegion: String = "US",
-        @Query("with_release_type") releaseType: String = "4",
-        @Query("with_watch_providers") providerId: String? = null,
-        @Query("with_watch_monetization_types") monetizationTypes: String? = "flatrate|rent|buy",
-        @Query("release_date.gte") startDate: String,
-        @Query("release_date.lte") endDate: String,
-        @Query("sort_by") sortBy: String = "release_date.asc",
-        @Query("page") page: Int = 1
-    ): MediaResponse
+    suspend fun getUsDigitalMovies(@Query("api_key") apiKey: String, @Query("region") region: String = "US", @Query("watch_region") watchRegion: String = "US", @Query("with_release_type") releaseType: String = "4", @Query("with_watch_providers") providerId: String? = null, @Query("with_watch_monetization_types") monetizationTypes: String? = "flatrate|rent|buy", @Query("release_date.gte") startDate: String, @Query("release_date.lte") endDate: String, @Query("sort_by") sortBy: String = "popularity.desc", @Query("page") page: Int = 1): MediaResponse
 
     @GET("discover/tv")
-    suspend fun getUsTvPremieres(
-        @Query("api_key") apiKey: String,
-        @Query("watch_region") watchRegion: String = "US",
-        @Query("with_watch_providers") providerId: String? = null,
-        @Query("air_date.gte") startDate: String,
-        @Query("air_date.lte") endDate: String,
-        @Query("with_original_language") language: String = "en",
-        @Query("sort_by") sortBy: String = "popularity.desc",
-        @Query("page") page: Int = 1
-    ): MediaResponse
+    suspend fun getUsTvPremieres(@Query("api_key") apiKey: String, @Query("watch_region") watchRegion: String = "US", @Query("with_watch_providers") providerId: String? = null, @Query("air_date.gte") startDate: String, @Query("air_date.lte") endDate: String, @Query("with_original_language") language: String = "en", @Query("sort_by") sortBy: String = "popularity.desc", @Query("page") page: Int = 1): MediaResponse
 
     @GET("tv/{tv_id}")
     suspend fun getTvDetails(@Path("tv_id") tvId: Int, @Query("api_key") apiKey: String): TvDetailsResponse
@@ -99,8 +65,9 @@ interface TmdbService {
     suspend fun searchMedia(@Query("api_key") apiKey: String, @Query("query") query: String): MediaResponse
 }
 
-data class TvDetailsResponse(val next_episode_to_air: EpisodeInfo?, val last_episode_to_air: EpisodeInfo?)
-data class EpisodeInfo(val air_date: String?, val season_number: Int?, val episode_number: Int?)
+data class TvDetailsResponse(val next_episode_to_air: EpisodeInfo?, val last_episode_to_air: EpisodeInfo?, val seasons: List<SeasonSummary>? = null)
+data class EpisodeInfo(val air_date: String?, val season_number: Int?, val episode_number: Int?, val episode_type: String? = null)
+data class SeasonSummary(val season_number: Int, val episode_count: Int)
 
 object TmdbClient {
     val api: TmdbService by lazy {
