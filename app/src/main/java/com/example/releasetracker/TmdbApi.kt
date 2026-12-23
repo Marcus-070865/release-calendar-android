@@ -5,16 +5,17 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Query
 
-enum class StreamingProvider(val label: String, val tmdbId: String?) {
-    ALL("All Platforms", null),
-    NETFLIX("Netflix", "8"),
-    PRIME("Prime / Amazon VOD", "9|10"),
-    DISNEY("Disney+", "337"),
-    MAX("Max", "1899"),
-    HULU("Hulu", "15"),
-    APPLE_TV("Apple TV", "350|2"),
-    PARAMOUNT("Paramount+", "531"),
-    PEACOCK("Peacock", "386")
+enum class StreamingProvider(val label: String, val tmdbId: String?, val watchRegion: String = "US") {
+    ALL("All Platforms", null, "US"),
+    SKY("Sky VOD / Store (UK)", "130|29|39", "GB"),
+    NETFLIX("Netflix", "8", "US"),
+    PRIME("Prime / Amazon VOD", "9|10", "US"),
+    DISNEY("Disney+", "337", "US"),
+    MAX("Max", "1899", "US"),
+    HULU("Hulu", "15", "US"),
+    APPLE_TV("Apple TV", "350|2", "US"),
+    PARAMOUNT("Paramount+", "531", "US"),
+    PEACOCK("Peacock", "386", "US")
 }
 
 data class MediaResponse(val results: List<MediaItem>)

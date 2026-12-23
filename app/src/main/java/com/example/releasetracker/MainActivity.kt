@@ -67,8 +67,8 @@ fun ReleaseCalendarApp() {
                 val end = selectedMonth.atEndOfMonth().toString()
                 val res = when (selectedTab) {
                     0 -> TmdbClient.api.getUkCinemaMovies(apiKey = apiKey, startDate = start, endDate = end)
-                    1 -> TmdbClient.api.getUsDigitalMovies(apiKey = apiKey, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
-                    else -> TmdbClient.api.getUsTvPremieres(apiKey = apiKey, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
+                    1 -> TmdbClient.api.getUsDigitalMovies(apiKey = apiKey, region = selectedProvider.watchRegion, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
+                    else -> TmdbClient.api.getUsTvPremieres(apiKey = apiKey, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
                 }
                 itemsList = res.results
             }
