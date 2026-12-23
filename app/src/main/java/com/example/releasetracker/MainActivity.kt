@@ -86,8 +86,7 @@ suspend fun enrichTvReleases(apiKey: String, shows: List<MediaItem>, startDate: 
                 val sNum = ep?.season_number ?: if (isNewSeries) 1 else null
                 val eNum = ep?.episode_number ?: if (isNewSeries) 1 else null
                 val epLabel = if (sNum != null && eNum != null) "S$sNum E$eNum" else null
-                val totalEps = targetSeason?.takeIf { it.season_number == sNum }?.episode_count
-                val isFinale = ep?.episode_type == "finale" || (eNum != null && totalEps != null && totalEps > 1 && eNum == totalEps)
+                val isFinale = ep?.episode_type == "finale"
 
                 when {
                     isNewSeries && (sNum == null || sNum == 1) && (eNum == null || eNum == 1) -> item.copy(
@@ -149,7 +148,13 @@ fun ReleaseCalendarApp() {
                         itemsList = enrichMoviesWithFormats(apiKey, c, preferDigital = true).filter { it.rawSortDate in start..end || it.rawSortDate == "9999-99-99" }.sortedBy { it.rawSortDate }
                     }
                     else -> {
-                        val c = (1..4).flatMap { TmdbClient.api.getUsTvPremieres(apiKey, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end, page = it).results }.distinctBy { it.id }
+                        val discoverShows = (1..4).flatMap { TmdbClient.api.getUsTvPremieres(apiKey, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end, page = it).results }
+                        val catsShows = if (selectedProvider == StreamingProvider.ALL || selectedProvider == StreamingProvider.SKY) {
+                            (TmdbClient.api.searchMedia(apiKey, "8 Out of 10 Cats").results +
+                             TmdbClient.api.searchMedia(apiKey, "8 Out of 10 Cats Does Countdown").results)
+                                .filter { it.media_type == "tv" || it.first_air_date != null }
+                        } else emptyList()
+                        val c = (discoverShows + catsShows).distinctBy { it.id }
                         itemsList = enrichTvReleases(apiKey, c, start, end).sortedBy { it.rawSortDate }
                     }
                 }
