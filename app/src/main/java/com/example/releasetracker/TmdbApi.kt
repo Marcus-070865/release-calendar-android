@@ -6,17 +6,20 @@ import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-enum class StreamingProvider(val label: String, val tmdbId: String?, val watchRegion: String = "US") {
-    ALL("All Platforms", null, "US"),
-    SKY("Sky VOD / Store (UK)", "130|29|39", "GB"),
-    NETFLIX("Netflix", "8", "US"),
-    PRIME("Prime / Amazon VOD", "9|10", "US"),
-    DISNEY("Disney+", "337", "US"),
-    MAX("Max", "1899", "US"),
-    HULU("Hulu", "15", "US"),
-    APPLE_TV("Apple TV", "350|2", "US"),
-    PARAMOUNT("Paramount+", "531", "US"),
-    PEACOCK("Peacock", "386", "US")
+enum class StreamingProvider(val label: String, val tmdbId: String?, val watchRegion: String = "US", val isUk: Boolean = false) {
+    ALL("All Platforms", null, "US", true),
+    SKY("Sky / NOW (UK)", "130|29|39", "GB", true),
+    BBC("BBC iPlayer", "38", "GB", true),
+    ITVX("ITVX", "41", "GB", true),
+    CH4("Channel 4", "103", "GB", true),
+    NETFLIX("Netflix", "8", "US", true),
+    PRIME("Prime / Amazon VOD", "9|10", "US", true),
+    DISNEY("Disney+", "337", "US", true),
+    MAX("Max", "1899", "US", false),
+    HULU("Hulu", "15", "US", false),
+    APPLE_TV("Apple TV", "350|2", "US", true),
+    PARAMOUNT("Paramount+", "531", "US", false),
+    PEACOCK("Peacock", "386", "US", false)
 }
 
 data class MediaResponse(val results: List<MediaItem>)
@@ -28,8 +31,8 @@ data class MediaItem(
     val id: Int, val title: String? = null, val name: String? = null,
     val release_date: String? = null, val first_air_date: String? = null,
     val poster_path: String? = null, val backdrop_path: String? = null,
-    val media_type: String? = null, val overview: String = "",
-    val digitalDate: String? = null, val blurayDate: String? = null,
+    val media_type: String? = null, val genre_ids: List<Int> = emptyList(),
+    val overview: String = "", val digitalDate: String? = null, val blurayDate: String? = null,
     val tvStatusBadge: String? = null, val tvEpisodeLabel: String? = null,
     val isSeasonFinale: Boolean = false, val overrideSortDate: String? = null
 ) {
@@ -56,7 +59,18 @@ interface TmdbService {
     suspend fun getUsDigitalMovies(@Query("api_key") apiKey: String, @Query("region") region: String = "US", @Query("watch_region") watchRegion: String = "US", @Query("with_release_type") releaseType: String = "4", @Query("with_watch_providers") providerId: String? = null, @Query("with_watch_monetization_types") monetizationTypes: String? = "flatrate|rent|buy", @Query("release_date.gte") startDate: String, @Query("release_date.lte") endDate: String, @Query("sort_by") sortBy: String = "popularity.desc", @Query("page") page: Int = 1): MediaResponse
 
     @GET("discover/tv")
-    suspend fun getUsTvPremieres(@Query("api_key") apiKey: String, @Query("watch_region") watchRegion: String = "US", @Query("with_watch_providers") providerId: String? = null, @Query("air_date.gte") startDate: String, @Query("air_date.lte") endDate: String, @Query("with_original_language") language: String = "en", @Query("without_genres") withoutGenres: String = "10763,10764,10767", @Query("sort_by") sortBy: String = "popularity.desc", @Query("page") page: Int = 1): MediaResponse
+    suspend fun getTvPremieres(
+        @Query("api_key") apiKey: String,
+        @Query("watch_region") watchRegion: String = "US",
+        @Query("with_origin_country") originCountry: String? = null,
+        @Query("with_watch_providers") providerId: String? = null,
+        @Query("air_date.gte") startDate: String,
+        @Query("air_date.lte") endDate: String,
+        @Query("with_original_language") language: String = "en",
+        @Query("without_genres") withoutGenres: String = "10763,10764,10766,10767",
+        @Query("sort_by") sortBy: String = "popularity.desc",
+        @Query("page") page: Int = 1
+    ): MediaResponse
 
     @GET("tv/{tv_id}")
     suspend fun getTvDetails(@Path("tv_id") tvId: Int, @Query("api_key") apiKey: String): TvDetailsResponse
