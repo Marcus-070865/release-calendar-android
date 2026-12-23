@@ -24,6 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -36,6 +39,25 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = customDarkColors) { ReleaseCalendarApp() }
         }
     }
+}
+
+suspend fun enrichMoviesWithFormats(apiKey: String, movies: List<MediaItem>): List<MediaItem> = coroutineScope {
+    movies.map { item ->
+        async {
+            if (item.first_air_date != null && item.release_date == null) return@async item
+            try {
+                val res = TmdbClient.api.getMovieReleaseDates(movieId = item.id, apiKey = apiKey)
+                val gbEntries = res.results.find { it.iso_3166_1 == "GB" }?.release_dates.orEmpty()
+                val usEntries = res.results.find { it.iso_3166_1 == "US" }?.release_dates.orEmpty()
+                val combined = gbEntries + usEntries
+                val digital = combined.firstOrNull { it.type == 4 }?.release_date?.take(10)
+                val bluray = combined.firstOrNull { it.type == 5 }?.release_date?.take(10)
+                item.copy(digitalDate = digital, blurayDate = bluray)
+            } catch (_: Exception) {
+                item
+            }
+        }
+    }.awaitAll()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,7 +83,8 @@ fun ReleaseCalendarApp() {
             if (isSearchActive && searchQuery.isNotBlank()) {
                 delay(350)
                 val res = TmdbClient.api.searchMedia(apiKey = apiKey, query = searchQuery.trim())
-                itemsList = res.results.filter { it.media_type == "movie" || it.media_type == "tv" || it.media_type == null }
+                val filtered = res.results.filter { it.media_type == "movie" || it.media_type == "tv" || it.media_type == null }
+                itemsList = enrichMoviesWithFormats(apiKey, filtered)
             } else {
                 val start = selectedMonth.atDay(1).toString()
                 val end = selectedMonth.atEndOfMonth().toString()
@@ -70,7 +93,7 @@ fun ReleaseCalendarApp() {
                     1 -> TmdbClient.api.getUsDigitalMovies(apiKey = apiKey, region = selectedProvider.watchRegion, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
                     else -> TmdbClient.api.getUsTvPremieres(apiKey = apiKey, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end)
                 }
-                itemsList = res.results
+                itemsList = if (selectedTab == 0) enrichMoviesWithFormats(apiKey, res.results) else res.results
             }
         } catch (e: Exception) {
             errorMessage = e.localizedMessage ?: "Failed to load releases"
@@ -119,7 +142,7 @@ fun ReleaseCalendarApp() {
                     errorMessage != null -> Text("Error: $errorMessage", color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
                     itemsList.isEmpty() -> Text("No releases found.", color = Color.LightGray, modifier = Modifier.align(Alignment.Center))
                     else -> LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(itemsList, key = { "${it.id}-${it.displayTitle}" }) { item -> MediaReleaseCard(item) }
+                        items(itemsList, key = { "${it.id}-${it.displayTitle}" }) { item -> MediaReleaseCard(item, showAllFormats = selectedTab == 0 || isSearchActive) }
                     }
                 }
             }
@@ -128,7 +151,7 @@ fun ReleaseCalendarApp() {
 }
 
 @Composable
-fun MediaReleaseCard(item: MediaItem) {
+fun MediaReleaseCard(item: MediaItem, showAllFormats: Boolean = false) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (item.fullPosterUrl != null) {
@@ -140,7 +163,13 @@ fun MediaReleaseCard(item: MediaItem) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(item.displayTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(modifier = Modifier.height(4.dp))
-                Text("Release: ${item.displayDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+                if (showAllFormats && item.first_air_date == null) {
+                    Text("Cinema: ${item.displayDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+                    Text("Digital VOD: ${item.digitalDate ?: "TBA"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    Text("Blu-ray: ${item.blurayDate ?: "TBA"}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8), fontWeight = FontWeight.SemiBold)
+                } else {
+                    Text("Release: ${item.displayDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+                }
                 if (item.overview.isNotBlank()) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(item.overview, style = MaterialTheme.typography.bodySmall, color = Color.LightGray, maxLines = 3, overflow = TextOverflow.Ellipsis)

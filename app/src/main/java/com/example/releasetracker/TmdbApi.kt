@@ -3,6 +3,7 @@ package com.example.releasetracker
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 enum class StreamingProvider(val label: String, val tmdbId: String?, val watchRegion: String = "US") {
@@ -20,6 +21,10 @@ enum class StreamingProvider(val label: String, val tmdbId: String?, val watchRe
 
 data class MediaResponse(val results: List<MediaItem>)
 
+data class ReleaseDatesResponse(val results: List<CountryRelease>)
+data class CountryRelease(val iso_3166_1: String, val release_dates: List<ReleaseDateEntry>)
+data class ReleaseDateEntry(val release_date: String, val type: Int)
+
 data class MediaItem(
     val id: Int,
     val title: String? = null,
@@ -28,7 +33,9 @@ data class MediaItem(
     val first_air_date: String? = null,
     val poster_path: String? = null,
     val media_type: String? = null,
-    val overview: String = ""
+    val overview: String = "",
+    val digitalDate: String? = null,
+    val blurayDate: String? = null
 ) {
     val displayTitle: String get() = title ?: name ?: "Untitled"
     val displayDate: String get() = release_date?.takeIf { it.isNotBlank() } ?: first_air_date?.takeIf { it.isNotBlank() } ?: "TBA"
@@ -45,6 +52,12 @@ interface TmdbService {
         @Query("primary_release_date.lte") endDate: String,
         @Query("sort_by") sortBy: String = "primary_release_date.asc"
     ): MediaResponse
+
+    @GET("movie/{movie_id}/release_dates")
+    suspend fun getMovieReleaseDates(
+        @Path("movie_id") movieId: Int,
+        @Query("api_key") apiKey: String
+    ): ReleaseDatesResponse
 
     @GET("discover/movie")
     suspend fun getUsDigitalMovies(
