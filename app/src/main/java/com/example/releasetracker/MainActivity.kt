@@ -44,10 +44,16 @@ class MainActivity : ComponentActivity() {
 
 fun findEarliestFormatRelease(results: List<CountryRelease>, typeCode: Int): Pair<String?, String?> {
     val asiaCodes = setOf("JP", "KR", "IN", "CN", "HK", "TW", "SG")
-    val priority = listOf("GB", "US", "JP", "KR", "IN", "CN", "HK", "TW", "SG")
-    val best = results.filter { it.iso_3166_1 in priority }.flatMap { c ->
-        c.release_dates.filter { it.type == typeCode && it.release_date.length >= 10 }.map { Pair(it.release_date.take(10), c.iso_3166_1) }
-    }.minByOrNull { it.first } ?: return Pair(null, null)
+    val digitalNotes = listOf("digital", "vod", "amazon", "apple", "sky", "netflix", "prime", "streaming", "hulu", "max", "disney")
+    val allEntries = results.flatMap { c ->
+        c.release_dates.filter { it.release_date.length >= 10 }.map { entry ->
+            val noteLower = entry.note.orEmpty().lowercase()
+            val matchesType = entry.type == typeCode || (typeCode == 4 && (entry.type == 6 || digitalNotes.any { noteLower.contains(it) }))
+            if (matchesType) Triple(entry.release_date.take(10), c.iso_3166_1, entry.type) else null
+        }.filterNotNull()
+    }.sortedWith(compareBy({ it.first }, { if (it.second == "GB") 0 else if (it.second == "US") 1 else 2 }))
+
+    val best = allEntries.firstOrNull() ?: return Pair(null, null)
     val tag = when { best.second == "GB" -> null; best.second in asiaCodes -> "Asia"; else -> best.second }
     return Pair(best.first, formatUkDate(best.first) + (tag?.let { " ($it)" } ?: ""))
 }
@@ -58,7 +64,12 @@ suspend fun enrichMoviesWithFormats(apiKey: String, movies: List<MediaItem>, pre
             try {
                 val res = TmdbClient.api.getMovieReleaseDates(movieId = item.id, apiKey = apiKey)
                 val rawUk = res.results.find { it.iso_3166_1 == "GB" }?.release_dates?.firstOrNull { (it.type == 3 || it.type == 2) && it.release_date.length >= 10 }?.release_date?.take(10)
-                val (rawDig, fmtDig) = findEarliestFormatRelease(res.results, 4)
+                var (rawDig, fmtDig) = findEarliestFormatRelease(res.results, 4)
+                if (rawDig == null) {
+                    val webFallback = fetchWebDigitalDateFallback(item.displayTitle, item.release_date)
+                    rawDig = webFallback.first
+                    fmtDig = webFallback.second
+                }
                 val (_, fmtBlu) = findEarliestFormatRelease(res.results, 5)
                 val override = when { preferDigital -> rawDig ?: "9999-99-99"; preferUkCinema -> rawUk ?: "9999-99-99"; else -> null }
                 item.copy(digitalDate = fmtDig ?: "TBA", blurayDate = fmtBlu ?: "TBA", overrideSortDate = override)
