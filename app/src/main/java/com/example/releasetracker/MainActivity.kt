@@ -96,10 +96,14 @@ suspend fun enrichTvReleases(apiKey: String, shows: List<MediaItem>, startDate: 
                 }
                 val isFinale = ep?.episode_type == "finale" && (eNum ?: 0) in 2..30
 
+                val bestTvPoster = item.poster_path ?: d.poster_path ?: targetSeason?.poster_path ?: ep?.still_path ?: item.backdrop_path ?: d.backdrop_path ?: try {
+                    val imgs = TmdbClient.api.getTvImages(item.id, apiKey)
+                    (imgs.posters.firstOrNull() ?: imgs.backdrops.firstOrNull())?.file_path
+                } catch (_: Exception) { null }
                 when {
-                    isCats && ep != null -> item.copy(tvStatusBadge = if (sNum == 0) "SPECIAL" else if (eNum == 1) "RETURNING" else null, tvEpisodeLabel = epLabel, isSeasonFinale = isFinale, overrideSortDate = ep.air_date)
-                    isNewSeries && (sNum == null || sNum == 1) && (eNum == null || eNum == 1) -> item.copy(tvStatusBadge = "NEW", tvEpisodeLabel = epLabel ?: "S1 E1", isSeasonFinale = isFinale, overrideSortDate = ep?.air_date ?: firstAir)
-                    ep != null && (eNum == 1 || isFinale) -> item.copy(tvStatusBadge = if (eNum == 1 && (sNum ?: 1) > 1) "RETURNING" else if (eNum == 1 && sNum == 1) "NEW" else null, tvEpisodeLabel = epLabel, isSeasonFinale = isFinale, overrideSortDate = ep.air_date)
+                    isCats && ep != null -> item.copy(tvStatusBadge = if (sNum == 0) "SPECIAL" else if (eNum == 1) "RETURNING" else null, tvEpisodeLabel = epLabel, isSeasonFinale = isFinale, overrideSortDate = ep.air_date, overridePosterPath = bestTvPoster)
+                    isNewSeries && (sNum == null || sNum == 1) && (eNum == null || eNum == 1) -> item.copy(tvStatusBadge = "NEW", tvEpisodeLabel = epLabel ?: "S1 E1", isSeasonFinale = isFinale, overrideSortDate = ep?.air_date ?: firstAir, overridePosterPath = bestTvPoster)
+                    ep != null && (eNum == 1 || isFinale) -> item.copy(tvStatusBadge = if (eNum == 1 && (sNum ?: 1) > 1) "RETURNING" else if (eNum == 1 && sNum == 1) "NEW" else null, tvEpisodeLabel = epLabel, isSeasonFinale = isFinale, overrideSortDate = ep.air_date, overridePosterPath = bestTvPoster)
                     else -> null
                 }
             } catch (_: Exception) {
@@ -151,7 +155,7 @@ fun ReleaseCalendarApp() {
                         }
                         val c = regions.flatMap { reg ->
                             (1..2).flatMap { p ->
-                                TmdbClient.api.getUsDigitalMovies(apiKey, region = reg, watchRegion = reg, providerId = selectedProvider.tmdbId, startDate = start, endDate = end, page = p).results
+                                TmdbClient.api.getUsDigitalMovies(apiKey, region = reg, watchRegion = reg, providerId = selectedProvider.tmdbId, monetizationTypes = if (selectedProvider.tmdbId != null) "flatrate|rent|buy" else null, startDate = start, endDate = end, page = p).results
                             }
                         }.distinctBy { it.id }
                         itemsList = enrichMoviesWithFormats(apiKey, c, preferDigital = true).filter { it.rawSortDate in start..end || it.rawSortDate == "9999-99-99" }.sortedBy { it.rawSortDate }
