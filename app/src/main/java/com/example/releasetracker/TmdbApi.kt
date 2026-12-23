@@ -39,7 +39,9 @@ data class MediaItem(
     val displayTitle: String get() = title ?: name ?: "Untitled"
     val rawSortDate: String get() = overrideSortDate ?: release_date?.takeIf { it.isNotBlank() } ?: first_air_date?.takeIf { it.isNotBlank() } ?: "9999-99-99"
     val displayDate: String get() = if (rawSortDate == "9999-99-99") "TBA" else formatUkDate(rawSortDate)
-    val fullPosterUrl: String? get() = (overridePosterPath ?: poster_path ?: backdrop_path)?.takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/w500$it" }
+    val fullPosterUrl: String? get() {
+        val raw = (overridePosterPath ?: poster_path ?: backdrop_path)?.takeIf { it.isNotBlank() } ?: return null
+        return if (raw.startsWith("http")) raw else  "https://image.tmdb.org/t/p/w500$it" }
 }
 
 fun formatUkDate(isoDate: String?): String {
@@ -81,6 +83,12 @@ interface TmdbService {
     @GET("movie/{movie_id}/images")
     suspend fun getMovieImages(@Path("movie_id") movieId: Int, @Query("api_key") apiKey: String): ImagesResponse
 
+    @GET("movie/{movie_id}/external_ids")
+    suspend fun getMovieExternalIds(@Path("movie_id") movieId: Int, @Query("api_key") apiKey: String): ExternalIdsResponse
+
+    @GET("tv/{tv_id}/external_ids")
+    suspend fun getTvExternalIds(@Path("tv_id") tvId: Int, @Query("api_key") apiKey: String): ExternalIdsResponse
+
     @GET("tv/{tv_id}/season/{season_number}")
     suspend fun getTvSeasonDetails(@Path("tv_id") tvId: Int, @Path("season_number") seasonNumber: Int, @Query("api_key") apiKey: String): TvSeasonResponse
 
@@ -91,6 +99,7 @@ interface TmdbService {
 data class TvDetailsResponse(val poster_path: String? = null, val backdrop_path: String? = null, val next_episode_to_air: EpisodeInfo?, val last_episode_to_air: EpisodeInfo?, val seasons: List<SeasonSummary>? = null)
 data class ImagesResponse(val posters: List<ImageEntry> = emptyList(), val backdrops: List<ImageEntry> = emptyList())
 data class ImageEntry(val file_path: String)
+data class ExternalIdsResponse(val imdb_id: String? = null)
 data class TvSeasonResponse(val season_number: Int?, val episodes: List<EpisodeInfo>? = null)
 data class EpisodeInfo(val air_date: String?, val season_number: Int?, val episode_number: Int?, val episode_type: String? = null, val still_path: String? = null)
 data class SeasonSummary(val season_number: Int, val episode_count: Int, val poster_path: String? = null)
