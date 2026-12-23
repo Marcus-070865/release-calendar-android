@@ -122,7 +122,7 @@ fun ReleaseCalendarApp() {
     var itemsList by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    val tabs = listOf("UK Cinema", "US Digital", "US TV", "UK TV")
+    val tabs = listOf("UK Cinema", "Digital VOD", "US TV", "UK TV")
     val monthFmt = remember { DateTimeFormatter.ofPattern("MMM yyyy") }
 
     LaunchedEffect(selectedMonth, selectedTab, selectedProvider, searchQuery, isSearchActive) {
@@ -143,7 +143,17 @@ fun ReleaseCalendarApp() {
                         itemsList = enrichMoviesWithFormats(apiKey, c, preferUkCinema = true).filter { it.rawSortDate in start..end || it.rawSortDate == "9999-99-99" }.sortedBy { it.rawSortDate }
                     }
                     1 -> {
-                        val c = (1..2).flatMap { TmdbClient.api.getUsDigitalMovies(apiKey, region = selectedProvider.watchRegion, watchRegion = selectedProvider.watchRegion, providerId = selectedProvider.tmdbId, startDate = start, endDate = end, page = it).results }.distinctBy { it.id }
+                        val regions = when {
+                            selectedProvider == StreamingProvider.ALL -> listOf("GB", "US")
+                            selectedProvider.watchRegion == "GB" -> listOf("GB")
+                            selectedProvider.isUk -> listOf("GB", "US")
+                            else -> listOf("US")
+                        }
+                        val c = regions.flatMap { reg ->
+                            (1..2).flatMap { p ->
+                                TmdbClient.api.getUsDigitalMovies(apiKey, region = reg, watchRegion = reg, providerId = selectedProvider.tmdbId, startDate = start, endDate = end, page = p).results
+                            }
+                        }.distinctBy { it.id }
                         itemsList = enrichMoviesWithFormats(apiKey, c, preferDigital = true).filter { it.rawSortDate in start..end || it.rawSortDate == "9999-99-99" }.sortedBy { it.rawSortDate }
                     }
                     else -> {
