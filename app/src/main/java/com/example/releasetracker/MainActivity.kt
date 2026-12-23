@@ -39,22 +39,28 @@ import java.time.format.DateTimeFormatter
 
 import java.util.Locale
 
-suspend fun fetchWebDigitalDateFallback(title: String, year: String?): Pair<String?, String?> = withContext(Dispatchers.IO) {
+suspend fun fetchDvdReleaseDatesSite(title: String, year: String?): Pair<String?, String?> = withContext(Dispatchers.IO) {
     try {
-        val yr = year?.take(4).orEmpty()
-        val q = URLEncoder.encode("\"$title\" $yr digital release date", "UTF-8")
-        val conn = (URL("https://html.duckduckgo.com/html/?q=$q").openConnection() as HttpURLConnection).apply {
-            setRequestProperty("User-Agent", "Mozilla/5.0")
-            connectTimeout = 4500
-            readTimeout = 4500
+        val base = "https://www.dvdsreleasedates.com"
+        val slug = title.replace(Regex("[^A-Za-z0-9\\s-]"), "").trim().replace(Regex("\\s+"), "-")
+        val yr = year?.take(4)?.toIntOrNull() ?: LocalDate.now().year
+        var text: String? = null
+        for (u in listOf("$base/movies/$slug-$yr/", "$base/movies/$slug-${yr - 1}/")) {
+            try {
+                val c = (URL(u).openConnection() as HttpURLConnection).apply {
+                    setRequestProperty("User-Agent", "Mozilla/5.0"); connectTimeout = 4000; readTimeout = 4000
+                }
+                if (c.responseCode == 200) { text = c.inputStream.bufferedReader().readText().replace(Regex("<[^>]+>"), " "); break }
+            } catch (_: Exception) {}
         }
-        val html = conn.inputStream.bufferedReader().readText().replace(Regex("<[^>]+>"), " ")
-        val monthRegex = Regex("(January|February|March|April|May|June|July|August|September|October|November|December)\\s+(\\d{1,2}),\\s+(202[5-9])", RegexOption.IGNORE_CASE)
-        val match = monthRegex.find(html) ?: return@withContext Pair(null, null)
-        val rawStr = "${match.groupValues[1].lowercase().replaceFirstChar { it.uppercase() }} ${match.groupValues[2]}, ${match.groupValues[3]}"
-        val parsed = LocalDate.parse(rawStr, DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH))
-        val iso = parsed.toString()
-        Pair(iso, "${formatUkDate(iso)} (VOD)")
+        val body = text ?: return@withContext Pair(null, null)
+        val dp = "(January|February|March|April|May|June|July|August|September|October|November|December)\\s+(\\d{1,2}),\\s+(202[5-9])"
+        fun parse(r: Regex): String? {
+            val m = r.find(body) ?: return null
+            val raw = "${m.groupValues[1].lowercase().replaceFirstChar { it.uppercase() }} ${m.groupValues[2]}, ${m.groupValues[3]}"
+            return try { LocalDate.parse(raw, DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)).toString() } catch (_: Exception) { null }
+        }
+        Pair(parse(Regex("Digital[^A-Za-z0-9]{0,25}$dp", RegexOption.IGNORE_CASE)), parse(Regex("(?:Blu-ray|DVD)[^A-Za-z0-9]{0,25}$dp", RegexOption.IGNORE_CASE)))
     } catch (_: Exception) { Pair(null, null) }
 }
 
@@ -91,12 +97,12 @@ suspend fun enrichMoviesWithFormats(apiKey: String, movies: List<MediaItem>, pre
                 val res = TmdbClient.api.getMovieReleaseDates(movieId = item.id, apiKey = apiKey)
                 val rawUk = res.results.find { it.iso_3166_1 == "GB" }?.release_dates?.firstOrNull { (it.type == 3 || it.type == 2) && it.release_date.length >= 10 }?.release_date?.take(10)
                 var (rawDig, fmtDig) = findEarliestFormatRelease(res.results, 4)
-                if (rawDig == null) {
-                    val webFallback = fetchWebDigitalDateFallback(item.displayTitle, item.release_date)
-                    rawDig = webFallback.first
-                    fmtDig = webFallback.second
+                var (rawBlu, fmtBlu) = findEarliestFormatRelease(res.results, 5)
+                if (rawDig == null || rawBlu == null) {
+                    val (sDig, sBlu) = fetchDvdReleaseDatesSite(item.displayTitle, item.release_date)
+                    if (rawDig == null && sDig != null) { rawDig = sDig; fmtDig = "${formatUkDate(sDig)} (VOD)" }
+                    if (rawBlu == null && sBlu != null) { rawBlu = sBlu; fmtBlu = "${formatUkDate(sBlu)} (US)" }
                 }
-                val (_, fmtBlu) = findEarliestFormatRelease(res.results, 5)
                 val override = when { preferDigital -> rawDig ?: "9999-99-99"; preferUkCinema -> rawUk ?: "9999-99-99"; else -> null }
                 item.copy(digitalDate = fmtDig ?: "TBA", blurayDate = fmtBlu ?: "TBA", overrideSortDate = override)
             } catch (_: Exception) { item.copy(overrideSortDate = if (preferDigital || preferUkCinema) "9999-99-99" else null) }
