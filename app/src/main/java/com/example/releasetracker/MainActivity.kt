@@ -42,25 +42,33 @@ import java.util.Locale
 suspend fun fetchDvdReleaseDatesSite(title: String, year: String?): Pair<String?, String?> = withContext(Dispatchers.IO) {
     try {
         val base = "https://www.dvdsreleasedates.com"
-        val slug = title.replace(Regex("[^A-Za-z0-9\\s-]"), "").trim().replace(Regex("\\s+"), "-")
-        val yr = year?.take(4)?.toIntOrNull() ?: LocalDate.now().year
-        var text: String? = null
-        for (u in listOf("$base/movies/$slug-$yr/", "$base/movies/$slug-${yr - 1}/")) {
-            try {
-                val c = (URL(u).openConnection() as HttpURLConnection).apply {
-                    setRequestProperty("User-Agent", "Mozilla/5.0"); connectTimeout = 4000; readTimeout = 4000
-                }
-                if (c.responseCode == 200) { text = c.inputStream.bufferedReader().readText().replace(Regex("<[^>]+>"), " "); break }
-            } catch (_: Exception) {}
+        val q = URLEncoder.encode(title, "UTF-8")
+        val sc = (URL("$base/search/?q=$q").openConnection() as HttpURLConnection).apply {
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36")
+            connectTimeout = 4500; readTimeout = 4500
         }
-        val body = text ?: return@withContext Pair(null, null)
+        val sHtml = sc.inputStream.bufferedReader().readText()
+        val slug = title.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+        val path = Regex("href=\"(/movies/\\d+/$slug[^\"]*)\"", RegexOption.IGNORE_CASE).find(sHtml)?.groupValues?.get(1)
+            ?: Regex("href=\"(/movies/\\d+/[^\"]+)\"").find(sHtml)?.groupValues?.get(1)
+            ?: return@withContext Pair(null, null)
+
+        val mc = (URL("$base$path").openConnection() as HttpURLConnection).apply {
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36")
+            connectTimeout = 4500; readTimeout = 4500
+        }
+        val plain = mc.inputStream.bufferedReader().readText().replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ")
         val dp = "(January|February|March|April|May|June|July|August|September|October|November|December)\\s+(\\d{1,2}),\\s+(202[5-9])"
         fun parse(r: Regex): String? {
-            val m = r.find(body) ?: return null
+            val m = r.find(plain) ?: return null
             val raw = "${m.groupValues[1].lowercase().replaceFirstChar { it.uppercase() }} ${m.groupValues[2]}, ${m.groupValues[3]}"
             return try { LocalDate.parse(raw, DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)).toString() } catch (_: Exception) { null }
         }
-        Pair(parse(Regex("Digital[^A-Za-z0-9]{0,25}$dp", RegexOption.IGNORE_CASE)), parse(Regex("(?:Blu-ray|DVD)[^A-Za-z0-9]{0,25}$dp", RegexOption.IGNORE_CASE)))
+        val dig = parse(Regex("Digital HD\\s+Release Date\\s+$dp", RegexOption.IGNORE_CASE))
+            ?: parse(Regex("available on Digital HD[^.]{0,60}on\\s+$dp", RegexOption.IGNORE_CASE))
+        val blu = parse(Regex("Blu-ray(?: \\+ Digital)?(?:\\s+UPC:[^R]+)?\\s+Release Date\\s+$dp", RegexOption.IGNORE_CASE))
+            ?: parse(Regex("DVD(?:\\s+UPC:[^R]+)?\\s+Release Date\\s+$dp", RegexOption.IGNORE_CASE))
+        Pair(dig, blu)
     } catch (_: Exception) { Pair(null, null) }
 }
 
