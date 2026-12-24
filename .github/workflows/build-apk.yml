@@ -18,15 +18,10 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v5
-      - name: Generate Signing Keystore
+      - name: Decode Permanent Signing Keystore
         env:
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          keytool -genkey -v -keystore release-key.jks -storetype PKCS12 \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -alias "$KEY_ALIAS" -storepass "$KEY_PASSWORD" -keypass "$KEY_PASSWORD" \
-            -dname "CN=ScreenPulse, L=United Kingdom, C=UK"
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: echo "$SIGNING_KEY" | base64 -d > release-key.jks
       - name: Build Signed Release APK
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
@@ -44,8 +39,8 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0
-          name: ScreenPulse v1.0
+          tag_name: v1.1
+          name: ScreenPulse v1.1
           files: app/build/outputs/apk/release/app-release.apk
           overwrite_files: true
           make_latest: true
