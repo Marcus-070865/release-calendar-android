@@ -116,7 +116,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val colors = darkColorScheme(background = Color(0xFF0F172A), surface = Color(0xFF1E293B), primary = Color(0xFF22D3EE), secondary = Color(0xFFFACC15))
-            MaterialTheme(colorScheme = colors) { ReleaseCalendarApp() }
+            MaterialTheme(colorScheme = colors) { ReleaseCalendarApp(intent?.data?.getQueryParameter("session_id")) }
         }
     }
 }
@@ -204,8 +204,9 @@ suspend fun enrichTvReleases(apiKey: String, shows: List<MediaItem>, startDate: 
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ReleaseCalendarApp() {
+fun ReleaseCalendarApp(initialSessionId: String? = null) {
     val apiKey = BuildConfig.TMDB_API_KEY
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -217,11 +218,6 @@ fun ReleaseCalendarApp() {
     var searchQuery by remember { mutableStateOf("") }
     var isSearchActive by remember { mutableStateOf(false) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
-    var isPro by remember { mutableStateOf(TrialManager.hasProAccess(context)) }
-    var lockedFeature by remember { mutableStateOf<String?>(null) }
-    var banner by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(initialSessionId) { TrialManager.init(context); isPro = TrialManager.hasProAccess(context); if (!initialSessionId.isNullOrBlank() && !TrialManager.isUnlocked(context)) { val (ok, msg) = TrialManager.verifySession(context, initialSessionId); isPro = TrialManager.hasProAccess(context); banner = msg } }
-    fun requirePro(n: String, a: () -> Unit) { if (TrialManager.hasProAccess(context)) a() else lockedFeature = n }
     var isPro by remember { mutableStateOf(TrialManager.hasProAccess(context)) }
     var lockedFeature by remember { mutableStateOf<String?>(null) }
     var banner by remember { mutableStateOf<String?>(null) }
@@ -320,7 +316,7 @@ fun ReleaseCalendarApp() {
                     }
                 }
             }
-            if (isPro && !isSearchActive && selectedTab != 4 && selectedMonth == YearMonth.now() && !isLoading) {
+            if (!isSearchActive && selectedTab != 4 && selectedMonth == YearMonth.now() && !isLoading) {
                 WeekendSpotlightBanner(items = itemsList, watchlist = watchlist, onSelect = { selectedItem = it })
             }
             Box(modifier = Modifier.fillMaxSize()) {
@@ -338,8 +334,6 @@ fun ReleaseCalendarApp() {
             }
         }
     }
-    banner?.let { AlertDialog(onDismissRequest = { banner = null }, title = { Text("ScreenPulse Pro") }, text = { Text(it) }, confirmButton = { TextButton({ banner = null }) { Text("OK") } }) }
-    lockedFeature?.let { ProUnlockDialog(it, { isPro = true }, { lockedFeature = null }) }
     banner?.let { msg ->
         AlertDialog(onDismissRequest = { banner = null }, title = { Text("ScreenPulse Pro") }, text = { Text(msg) }, confirmButton = { TextButton(onClick = { banner = null }) { Text("OK") } })
     }
