@@ -17,6 +17,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -196,19 +202,24 @@ suspend fun enrichTvReleases(apiKey: String, shows: List<MediaItem>, startDate: 
 fun ReleaseCalendarApp() {
     val apiKey = BuildConfig.TMDB_API_KEY
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
     val rollingMonths = remember { val c = YearMonth.now(); listOf(c, c.plusMonths(1), c.plusMonths(2)) }
     var selectedMonth by remember { mutableStateOf(rollingMonths.first()) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var selectedProvider by remember { mutableStateOf(StreamingProvider.ALL) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchActive by remember { mutableStateOf(false) }
+    var refreshTrigger by remember { mutableIntStateOf(0) }
+    var watchlist by remember { mutableStateOf(WatchlistStore.load(context)) }
     var itemsList by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    val tabs = listOf("UK Cinema", "Digital VOD", "US TV", "UK TV")
+    val tabs = listOf("UK Cinema", "Digital VOD", "US TV", "UK TV", "Watchlist")
     val monthFmt = remember { DateTimeFormatter.ofPattern("MMM yyyy") }
-
-    LaunchedEffect(selectedMonth, selectedTab, selectedProvider, searchQuery, isSearchActive) {
+    val bmcUrl = "https://www.buymeacoffee.com/Marcus650807"
+    LaunchedEffect(selectedMonth, selectedTab, selectedProvider, searchQuery, isSearchActive, refreshTrigger) {
+        if (selectedTab == 4 && !isSearchActive) { isLoading = false; errorMessage = null; itemsList = watchlist.sortedBy { it.rawSortDate }; return@LaunchedEffect }
         isLoading = true; errorMessage = null
         try {
             if (isSearchActive && searchQuery.isNotBlank()) {
@@ -216,9 +227,9 @@ fun ReleaseCalendarApp() {
                 val res = TmdbClient.api.searchMedia(apiKey = apiKey, query = searchQuery.trim())
                 itemsList = enrichMoviesWithFormats(apiKey, res.results.filter { it.media_type == "movie" || it.media_type == "tv" || it.media_type == null })
             } else {
-                val lookbackDate = if (selectedTab == 0) LocalDate.now().minusWeeks(3) else LocalDate.now().minusDays(2)
+                val lookback = if (selectedTab == 0) LocalDate.now().minusWeeks(3) else LocalDate.now().minusDays(2)
                 val mStart = selectedMonth.atDay(1)
-                val start = if (selectedMonth == YearMonth.now() && lookbackDate.isAfter(mStart)) lookbackDate.toString() else mStart.toString()
+                val start = if (selectedMonth == YearMonth.now() && lookback.isAfter(mStart)) lookback.toString() else mStart.toString()
                 val end = selectedMonth.atEndOfMonth().toString()
                 when (selectedTab) {
                     0 -> {
@@ -226,51 +237,18 @@ fun ReleaseCalendarApp() {
                         itemsList = enrichMoviesWithFormats(apiKey, c, preferUkCinema = true).filter { it.rawSortDate in start..end || it.rawSortDate == "9999-99-99" }.sortedBy { it.rawSortDate }
                     }
                     1 -> {
-                        val regions = when {
-                            selectedProvider == StreamingProvider.ALL -> listOf("GB", "US")
-                            selectedProvider.watchRegion == "GB" -> listOf("GB")
-                            selectedProvider.isUk -> listOf("GB", "US")
-                            else -> listOf("US")
-                        }
-                        val directDigital = regions.flatMap { reg ->
-                            (1..2).flatMap { p ->
-                                TmdbClient.api.getUsDigitalMovies(apiKey, region = reg, watchRegion = reg, providerId = selectedProvider.tmdbId, monetizationTypes = if (selectedProvider.tmdbId != null) "flatrate|rent|buy" else null, startDate = start, endDate = end, page = p).results
-                            }
-                        }
-                        val recentCinemaForPvod = if (selectedProvider == StreamingProvider.ALL) {
-                            val prevStart = selectedMonth.minusMonths(2).atDay(1).toString()
-                            val prevEnd = selectedMonth.atDay(1).minusDays(1).toString()
-                            listOf("GB", "US").flatMap { reg ->
-                                (1..2).flatMap { p ->
-                                    TmdbClient.api.getUkCinemaMovies(apiKey, region = reg, startDate = prevStart, endDate = prevEnd, page = p).results
-                                }
-                            }
-                        } else emptyList()
-                        val c = (directDigital + recentCinemaForPvod).distinctBy { it.id }
-                        itemsList = enrichMoviesWithFormats(apiKey, c, preferDigital = true)
-                            .filter { it.rawSortDate in start..end }
-                            .sortedBy { it.rawSortDate }
+                        val regs = when { selectedProvider == StreamingProvider.ALL -> listOf("GB", "US"); selectedProvider.watchRegion == "GB" -> listOf("GB"); selectedProvider.isUk -> listOf("GB", "US"); else -> listOf("US") }
+                        val direct = regs.flatMap { r -> (1..2).flatMap { p -> TmdbClient.api.getUsDigitalMovies(apiKey, region = r, watchRegion = r, providerId = selectedProvider.tmdbId, monetizationTypes = if (selectedProvider.tmdbId != null) "flatrate|rent|buy" else null, startDate = start, endDate = end, page = p).results } }
+                        val pvod = if (selectedProvider == StreamingProvider.ALL) listOf("GB", "US").flatMap { r -> (1..2).flatMap { p -> TmdbClient.api.getUkCinemaMovies(apiKey, region = r, startDate = selectedMonth.minusMonths(2).atDay(1).toString(), endDate = selectedMonth.atDay(1).minusDays(1).toString(), page = p).results } } else emptyList()
+                        itemsList = enrichMoviesWithFormats(apiKey, (direct + pvod).distinctBy { it.id }, preferDigital = true).filter { it.rawSortDate in start..end }.sortedBy { it.rawSortDate }
                     }
                     else -> {
-                        val isUkTv = selectedTab == 3
-                        val regionCode = if (isUkTv) "GB" else selectedProvider.watchRegion
-                        val originCode = if (isUkTv) "GB" else "US"
-                        val discoverShows = (1..4).flatMap {
-                            TmdbClient.api.getTvPremieres(apiKey, watchRegion = regionCode, originCountry = originCode, providerId = selectedProvider.tmdbId, startDate = start, endDate = end, page = it).results
-                        }
-                        val catsShows = if (isUkTv || selectedProvider == StreamingProvider.ALL || selectedProvider == StreamingProvider.SKY) {
-                            (TmdbClient.api.searchMedia(apiKey, "8 Out of 10 Cats").results +
-                             TmdbClient.api.searchMedia(apiKey, "8 Out of 10 Cats Does Countdown").results)
-                                .filter { it.media_type == "tv" || it.first_air_date != null }
-                        } else emptyList()
-                        val blockedGenres = setOf(10763, 10764, 10766, 10767)
-                        val blockedSoaps = setOf("emmerdale", "eastenders", "coronation street", "hollyoaks", "casualty", "doctors", "neighbours", "home and away")
-                        val c = (discoverShows + catsShows).distinctBy { it.id }.filter { show ->
-                            val titleLower = show.displayTitle.lowercase()
-                            val isCats = titleLower.contains("8 out of 10 cats")
-                            val isSoap = blockedSoaps.any { titleLower.contains(it) } || (10766 in show.genre_ids)
-                            !isSoap && (isCats || show.genre_ids.none { it in blockedGenres })
-                        }
+                        val isUk = selectedTab == 3
+                        val disc = (1..4).flatMap { TmdbClient.api.getTvPremieres(apiKey, watchRegion = if (isUk) "GB" else selectedProvider.watchRegion, originCountry = if (isUk) "GB" else "US", providerId = selectedProvider.tmdbId, startDate = start, endDate = end, page = it).results }
+                        val cats = if (isUk || selectedProvider == StreamingProvider.ALL || selectedProvider == StreamingProvider.SKY) (TmdbClient.api.searchMedia(apiKey, "8 Out of 10 Cats").results + TmdbClient.api.searchMedia(apiKey, "8 Out of 10 Cats Does Countdown").results).filter { it.media_type == "tv" || it.first_air_date != null } else emptyList()
+                        val blocked = setOf(10763, 10764, 10766, 10767)
+                        val soaps = setOf("emmerdale", "eastenders", "coronation street", "hollyoaks", "casualty", "doctors", "neighbours", "home and away")
+                        val c = (disc + cats).distinctBy { it.id }.filter { s -> val t = s.displayTitle.lowercase(); t.contains("8 out of 10 cats") || (soaps.none { t.contains(it) } && s.genre_ids.none { it in blocked }) }
                         itemsList = enrichTvReleases(apiKey, c, start, end).sortedBy { it.rawSortDate }
                     }
                 }
@@ -283,17 +261,16 @@ fun ReleaseCalendarApp() {
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = Color.White),
-                title = { if (isSearchActive) OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, placeholder = { Text("Search movies & TV...") }, singleLine = true, modifier = Modifier.fillMaxWidth()) else Row(verticalAlignment = Alignment.CenterVertically) { Text("ScreenPulse", fontWeight = FontWeight.Bold); Spacer(Modifier.width(8.dp)); Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) } },
+                title = {
+                    if (isSearchActive) OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, placeholder = { Text("Search movies & TV...") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    else Row(verticalAlignment = Alignment.CenterVertically) { Text("ScreenPulse", fontWeight = FontWeight.Bold); Spacer(Modifier.width(6.dp)); Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                },
                 actions = {
-                    IconButton(onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.buymeacoffee.com/Marcus650807"))
-                        context.startActivity(intent)
-                    }) {
-                        Icon(Icons.Default.LocalCafe, contentDescription = "Buy Me a Coffee", tint = MaterialTheme.colorScheme.secondary)
+                    if (!isSearchActive && selectedTab != 4) {
+                        IconButton(onClick = { AppCache.movieFormats.clear(); AppCache.dvdSiteCache.clear(); AppCache.tvDetailsCache.clear(); AppCache.tvSeasonCache.clear(); refreshTrigger++ }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.LightGray) }
                     }
-                    IconButton(onClick = { isSearchActive = !isSearchActive; if (!isSearchActive) searchQuery = "" }) {
-                        Icon(if (isSearchActive) Icons.Default.Close else Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary)
-                    }
+                    IconButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(bmcUrl))) }) { Icon(Icons.Default.LocalCafe, contentDescription = "Buy Me a Coffee", tint = MaterialTheme.colorScheme.secondary) }
+                    IconButton(onClick = { isSearchActive = !isSearchActive; if (!isSearchActive) searchQuery = "" }) { Icon(if (isSearchActive) Icons.Default.Close else Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary) }
                 }
             )
         }
@@ -301,25 +278,33 @@ fun ReleaseCalendarApp() {
         Column(modifier = Modifier.fillMaxSize().padding(pad)) {
             if (!isSearchActive) {
                 ScrollableTabRow(selectedTabIndex = selectedTab, containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.primary, edgePadding = 8.dp) {
-                    tabs.forEachIndexed { idx, t -> Tab(selected = selectedTab == idx, onClick = { selectedTab = idx; selectedProvider = StreamingProvider.ALL }, text = { Text(t, fontWeight = FontWeight.SemiBold) }) }
+                    tabs.forEachIndexed { idx, t -> Tab(selected = selectedTab == idx, onClick = { selectedTab = idx; selectedProvider = StreamingProvider.ALL }, text = { Text(if (idx == 4 && watchlist.isNotEmpty()) "$t (${watchlist.size})" else t, fontWeight = FontWeight.SemiBold) }) }
                 }
-                LazyRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(rollingMonths) { m -> FilterChip(selected = selectedMonth == m, onClick = { selectedMonth = m }, label = { Text(m.format(monthFmt)) }) }
-                }
-                if (selectedTab != 0) {
-                    val providers = if (selectedTab == 3) StreamingProvider.entries.filter { it.isUk } else StreamingProvider.entries
-                    LazyRow(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(providers) { p -> FilterChip(selected = selectedProvider == p, onClick = { selectedProvider = p }, label = { Text(p.label) }) }
+                if (selectedTab != 4) {
+                    LazyRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(rollingMonths) { m -> FilterChip(selected = selectedMonth == m, onClick = { selectedMonth = m }, label = { Text(m.format(monthFmt)) }) }
+                        if (selectedMonth == YearMonth.now() && itemsList.isNotEmpty()) {
+                            item { AssistChip(onClick = { val today = LocalDate.now().toString(); val i = itemsList.indexOfFirst { it.rawSortDate >= today }.coerceAtLeast(0); scope.launch { listState.animateScrollToItem(i) } }, label = { Text("Jump to Today") }) }
+                        }
+                    }
+                    if (selectedTab != 0) {
+                        val provs = if (selectedTab == 3) StreamingProvider.entries.filter { it.isUk } else StreamingProvider.entries
+                        LazyRow(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(provs) { p -> FilterChip(selected = selectedProvider == p, onClick = { selectedProvider = p }, label = { Text(p.label) }) }
+                        }
                     }
                 }
             }
             Box(modifier = Modifier.fillMaxSize()) {
+                val active = if (selectedTab == 4 && !isSearchActive) watchlist.sortedBy { it.rawSortDate } else itemsList
                 when {
                     isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.primary)
                     errorMessage != null -> Text("Error: $errorMessage", color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
-                    itemsList.isEmpty() -> Text("No releases found.", color = Color.LightGray, modifier = Modifier.align(Alignment.Center))
-                    else -> LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(itemsList, key = { "${it.id}-${it.displayTitle}" }) { item -> MediaReleaseCard(item, showAllFormats = selectedTab == 0 || isSearchActive) }
+                    active.isEmpty() -> Text(if (selectedTab == 4) "Tap the star on any movie or TV show to save it here." else "No releases found.", color = Color.LightGray, modifier = Modifier.align(Alignment.Center).padding(16.dp))
+                    else -> LazyColumn(state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(active, key = { "${it.id}-${it.displayTitle}" }) { item ->
+                            MediaReleaseCard(item = item, showAllFormats = selectedTab == 0 || selectedTab == 4 || isSearchActive, isSaved = watchlist.any { it.id == item.id && it.displayTitle == item.displayTitle }, onToggleSave = { watchlist = WatchlistStore.toggle(context, item) }, onAddCalendar = { WatchlistStore.addToCalendar(context, item) })
+                        }
                     }
                 }
             }
@@ -328,7 +313,7 @@ fun ReleaseCalendarApp() {
 }
 
 @Composable
-fun MediaReleaseCard(item: MediaItem, showAllFormats: Boolean = false) {
+fun MediaReleaseCard(item: MediaItem, showAllFormats: Boolean = false, isSaved: Boolean = false, onToggleSave: () -> Unit = {}, onAddCalendar: () -> Unit = {}) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             var imgFailed by remember(item.id, item.fullPosterUrl) { mutableStateOf(false) }
@@ -357,7 +342,7 @@ fun MediaReleaseCard(item: MediaItem, showAllFormats: Boolean = false) {
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(item.displayTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) { Text(item.displayTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); IconButton(onClick = onAddCalendar, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.EventAvailable, contentDescription = "Add to Calendar", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }; IconButton(onClick = onToggleSave, modifier = Modifier.size(32.dp)) { Icon(if (isSaved) Icons.Default.Star else Icons.Outlined.StarBorder, contentDescription = "Save", tint = if (isSaved) MaterialTheme.colorScheme.secondary else Color.LightGray, modifier = Modifier.size(20.dp)) } }
                 Spacer(modifier = Modifier.height(4.dp))
                 if (showAllFormats && item.first_air_date == null) {
                     Text("Cinema: ${item.displayDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
