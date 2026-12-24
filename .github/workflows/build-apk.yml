@@ -2,7 +2,7 @@ name: Build & Publish Android APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, dev ]
   workflow_dispatch:
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
           keytool -genkey -v -keystore release-key.jks -storetype PKCS12 \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -alias "$KEY_ALIAS" -storepass "$KEY_PASSWORD" -keypass "$KEY_PASSWORD" \
-            -dname "CN=ReleaseCalendar, L=United Kingdom, C=UK"
+            -dname "CN=ScreenPulse, L=United Kingdom, C=UK"
       - name: Build Signed Release APK
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
@@ -34,7 +34,14 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease
-      - name: Publish Public GitHub Release
+      - name: Upload Private Test APK (dev branch)
+        if: github.ref == 'refs/heads/dev'
+        uses: actions/upload-artifact@v5
+        with:
+          name: screenpulse-dev-test-apk
+          path: app/build/outputs/apk/release/app-release.apk
+      - name: Publish Public GitHub Release (main branch)
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0
