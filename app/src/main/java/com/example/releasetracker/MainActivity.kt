@@ -13,7 +13,9 @@ import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.foundation.layout.*
@@ -220,6 +222,19 @@ fun ReleaseCalendarApp() {
     var banner by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(initialSessionId) { TrialManager.init(context); isPro = TrialManager.hasProAccess(context); if (!initialSessionId.isNullOrBlank() && !TrialManager.isUnlocked(context)) { val (ok, msg) = TrialManager.verifySession(context, initialSessionId); isPro = TrialManager.hasProAccess(context); banner = msg } }
     fun requirePro(n: String, a: () -> Unit) { if (TrialManager.hasProAccess(context)) a() else lockedFeature = n }
+    var isPro by remember { mutableStateOf(TrialManager.hasProAccess(context)) }
+    var lockedFeature by remember { mutableStateOf<String?>(null) }
+    var banner by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(initialSessionId) {
+        TrialManager.init(context)
+        isPro = TrialManager.hasProAccess(context)
+        if (!initialSessionId.isNullOrBlank() && !TrialManager.isUnlocked(context)) {
+            val (ok, msg) = TrialManager.verifySession(context, initialSessionId)
+            isPro = TrialManager.hasProAccess(context)
+            banner = msg
+        }
+    }
+    fun requirePro(n: String, a: () -> Unit) { if (TrialManager.hasProAccess(context)) a() else lockedFeature = n }
     var watchlist by remember { mutableStateOf(WatchlistStore.load(context)) }
     var selectedItem by remember { mutableStateOf<MediaItem?>(null) }
     var itemsList by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
@@ -273,7 +288,7 @@ fun ReleaseCalendarApp() {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = Color.White),
                 title = {
                     if (isSearchActive) OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, placeholder = { Text("Search movies & TV...") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    else Row(verticalAlignment = Alignment.CenterVertically) { Text("ScreenPulse", fontWeight = FontWeight.Bold); Spacer(Modifier.width(6.dp)); Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                    else Row(verticalAlignment = Alignment.CenterVertically) { Text("ScreenPulse", modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { lockedFeature = "Owner Unlock" }), fontWeight = FontWeight.Bold); Spacer(Modifier.width(6.dp)); Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
                 },
                 actions = {
                     if (isPro && !isSearchActive && selectedTab != 4) {
@@ -305,7 +320,7 @@ fun ReleaseCalendarApp() {
                     }
                 }
             }
-            if (!isSearchActive && selectedTab != 4 && selectedMonth == YearMonth.now() && !isLoading) {
+            if (isPro && !isSearchActive && selectedTab != 4 && selectedMonth == YearMonth.now() && !isLoading) {
                 WeekendSpotlightBanner(items = itemsList, watchlist = watchlist, onSelect = { selectedItem = it })
             }
             Box(modifier = Modifier.fillMaxSize()) {
@@ -325,6 +340,12 @@ fun ReleaseCalendarApp() {
     }
     banner?.let { AlertDialog(onDismissRequest = { banner = null }, title = { Text("ScreenPulse Pro") }, text = { Text(it) }, confirmButton = { TextButton({ banner = null }) { Text("OK") } }) }
     lockedFeature?.let { ProUnlockDialog(it, { isPro = true }, { lockedFeature = null }) }
+    banner?.let { msg ->
+        AlertDialog(onDismissRequest = { banner = null }, title = { Text("ScreenPulse Pro") }, text = { Text(msg) }, confirmButton = { TextButton(onClick = { banner = null }) { Text("OK") } })
+    }
+    lockedFeature?.let { feat ->
+        ProUnlockDialog(featureName = feat, onUnlocked = { isPro = true }, onDismiss = { lockedFeature = null })
+    }
     selectedItem?.let { current ->
         MediaDetailsSheet(
             item = current,
