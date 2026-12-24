@@ -13,6 +13,9 @@ import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -113,7 +116,121 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = colors) { ReleaseCalendarApp() }
         }
     }
+    selectedItem?.let { current ->
+        MediaDetailsSheet(
+            item = current,
+            apiKey = apiKey,
+            isSaved = watchlist.any { it.id == current.id && it.displayTitle == current.displayTitle },
+            onToggleSave = { watchlist = WatchlistStore.toggle(context, current) },
+            onAddCalendar = { WatchlistStore.addToCalendar(context, current) },
+            onShare = { shareRelease(context, current) },
+            onDismiss = { selectedItem = null }
+        )
+    }
 }
+
+@Composable
+fun WeekendSpotlightBanner(items: List<MediaItem>, watchlist: List<MediaItem>, onSelect: (MediaItem) -> Unit) {
+    val today = LocalDate.now()
+    val sunday = today.plusDays((7 - today.dayOfWeek.value).toLong().coerceAtLeast(0))
+    val todayIso = today.toString()
+    val sunIso = sunday.toString()
+    val weekendDrops = remember(items) { items.filter { it.rawSortDate in todayIso..sunIso } }
+    val savedHits = remember(weekendDrops, watchlist) {
+        weekendDrops.filter { w -> watchlist.any { it.id == w.id && it.displayTitle == w.displayTitle } }
+    }
+    if (weekendDrops.isEmpty()) return
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+        shape = RoundedCornerShape(10.dp)
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("DROPPING TODAY & THIS WEEKEND", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.secondary)
+                Spacer(Modifier.weight(1f))
+                Text("${weekendDrops.size} release${if (weekendDrops.size == 1) "" else "s"}", style = MaterialTheme.typography.labelSmall, color = Color.LightGray)
+            }
+            if (savedHits.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text("Watchlist Alert: ${savedHits.joinToString { it.displayTitle }} drops this week!", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+            Spacer(Modifier.height(6.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(weekendDrops.take(10), key = { "spot-${it.id}-${it.displayTitle}" }) { drop ->
+                    AssistChip(
+                        onClick = { onSelect(drop) },
+                        label = { Text("${drop.displayTitle} (${drop.displayDate.take(5)})", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MediaDetailsSheet(item: MediaItem, apiKey: String, isSaved: Boolean, onToggleSave: () -> Unit, onAddCalendar: () -> Unit, onShare: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var trailerKey by remember(item.id) { mutableStateOf<String?>(null) }
+    var loadingTrailer by remember(item.id) { mutableStateOf(true) }
+
+    LaunchedEffect(item.id) {
+        val mType = if (item.first_air_date != null && item.release_date == null) "tv" else "movie"
+        val cacheKey = "$mType-${item.id}"
+        val cached = AppCache.trailerCache[cacheKey]
+        if (cached != null) {
+            trailerKey = cached.ifEmpty { null }
+            loadingTrailer = false
+            return@LaunchedEffect
+        }
+        try {
+            val vids = TmdbClient.api.getVideos(mType, item.id, apiKey).results
+            val yt = vids.firstOrNull { it.site.equals("YouTube", true) && it.type.equals("Trailer", true) && it.official }
+                ?: vids.firstOrNull { it.site.equals("YouTube", true) && it.type.equals("Trailer", true) }
+                ?: vids.firstOrNull { it.site.equals("YouTube", true) }
+            AppCache.trailerCache[cacheKey] = yt?.key ?: ""
+            trailerKey = yt?.key
+        } catch (_: Exception) {}
+        loadingTrailer = false
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Text(item.displayTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
+            Spacer(Modifier.height(6.dp))
+            if (item.first_air_date == null) {
+                Text("Cinema: ${item.displayDate}   •   Digital VOD: ${item.digitalDate ?: "TBA"}   •   Blu-ray: ${item.blurayDate ?: "TBA"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            } else {
+                Text("Air Date: ${item.displayDate}   ${item.tvEpisodeLabel.orEmpty()}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(item.overview.ifBlank { "No synopsis available yet." }, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE2E8F0))
+            Spacer(Modifier.height(16.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        trailerKey?.let { key ->
+                            val ytUrl = "https://www." + "youtube" + ".com/watch?v=$key"
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ytUrl)))
+                        }
+                    },
+                    enabled = !loadingTrailer && trailerKey != null,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (loadingTrailer) "Finding Trailer..." else if (trailerKey != null) "Watch Trailer" else "No Trailer")
+                }
+                OutlinedButton(onClick = onAddCalendar) { Icon(Icons.Default.EventAvailable, contentDescription = "Calendar") }
+                OutlinedButton(onClick = onShare) { Icon(Icons.Default.Share, contentDescription = "Share") }
+                OutlinedButton(onClick = onToggleSave) { Icon(if (isSaved) Icons.Default.Star else Icons.Outlined.StarBorder, contentDescription = "Save") }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
 
 fun findEarliestFormatRelease(results: List<CountryRelease>, typeCode: Int): Pair<String?, String?> {
     val asiaCodes = setOf("JP", "KR", "IN", "CN", "HK", "TW", "SG")
@@ -212,6 +329,7 @@ fun ReleaseCalendarApp() {
     var isSearchActive by remember { mutableStateOf(false) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
     var watchlist by remember { mutableStateOf(WatchlistStore.load(context)) }
+    var selectedItem by remember { mutableStateOf<MediaItem?>(null) }
     var itemsList by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -295,6 +413,9 @@ fun ReleaseCalendarApp() {
                     }
                 }
             }
+            if (!isSearchActive && selectedTab != 4 && selectedMonth == YearMonth.now() && !isLoading) {
+                WeekendSpotlightBanner(items = itemsList, watchlist = watchlist, onSelect = { selectedItem = it })
+            }
             Box(modifier = Modifier.fillMaxSize()) {
                 val active = if (selectedTab == 4 && !isSearchActive) watchlist.sortedBy { it.rawSortDate } else itemsList
                 when {
@@ -303,7 +424,7 @@ fun ReleaseCalendarApp() {
                     active.isEmpty() -> Text(if (selectedTab == 4) "Tap the star on any movie or TV show to save it here." else "No releases found.", color = Color.LightGray, modifier = Modifier.align(Alignment.Center).padding(16.dp))
                     else -> LazyColumn(state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(active, key = { "${it.id}-${it.displayTitle}" }) { item ->
-                            MediaReleaseCard(item = item, showAllFormats = selectedTab == 0 || selectedTab == 4 || isSearchActive, isSaved = watchlist.any { it.id == item.id && it.displayTitle == item.displayTitle }, onToggleSave = { watchlist = WatchlistStore.toggle(context, item) }, onAddCalendar = { WatchlistStore.addToCalendar(context, item) })
+                            MediaReleaseCard(item = item, showAllFormats = selectedTab == 0 || selectedTab == 4 || isSearchActive, isSaved = watchlist.any { it.id == item.id && it.displayTitle == item.displayTitle }, onToggleSave = { watchlist = WatchlistStore.toggle(context, item) }, onAddCalendar = { WatchlistStore.addToCalendar(context, item) }, onShare = { shareRelease(context, item) }, onOpenDetails = { selectedItem = item })
                         }
                     }
                 }
@@ -313,7 +434,7 @@ fun ReleaseCalendarApp() {
 }
 
 @Composable
-fun MediaReleaseCard(item: MediaItem, showAllFormats: Boolean = false, isSaved: Boolean = false, onToggleSave: () -> Unit = {}, onAddCalendar: () -> Unit = {}) {
+fun MediaReleaseCard(item: MediaItem, showAllFormats: Boolean = false, isSaved: Boolean = false, onToggleSave: () -> Unit = {}, onAddCalendar: () -> Unit = {}, onShare: () -> Unit = {}, onOpenDetails: () -> Unit = {}) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             var imgFailed by remember(item.id, item.fullPosterUrl) { mutableStateOf(false) }
@@ -342,7 +463,7 @@ fun MediaReleaseCard(item: MediaItem, showAllFormats: Boolean = false, isSaved: 
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Text(item.displayTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); IconButton(onClick = onAddCalendar, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.EventAvailable, contentDescription = "Add to Calendar", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }; IconButton(onClick = onToggleSave, modifier = Modifier.size(32.dp)) { Icon(if (isSaved) Icons.Default.Star else Icons.Outlined.StarBorder, contentDescription = "Save", tint = if (isSaved) MaterialTheme.colorScheme.secondary else Color.LightGray, modifier = Modifier.size(20.dp)) } }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text(item.displayTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); IconButton(onClick = onShare, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Share, contentDescription = "Share", tint = Color.LightGray, modifier = Modifier.size(17.dp)) }; IconButton(onClick = onAddCalendar, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.EventAvailable, contentDescription = "Add to Calendar", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }; IconButton(onClick = onToggleSave, modifier = Modifier.size(30.dp)) { Icon(if (isSaved) Icons.Default.Star else Icons.Outlined.StarBorder, contentDescription = "Save", tint = if (isSaved) MaterialTheme.colorScheme.secondary else Color.LightGray, modifier = Modifier.size(20.dp)) } }
                 Spacer(modifier = Modifier.height(4.dp))
                 if (showAllFormats && item.first_air_date == null) {
                     Text("Cinema: ${item.displayDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)

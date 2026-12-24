@@ -51,3 +51,33 @@ object WatchlistStore {
         context.startActivity(intent)
     }
 }
+
+fun shareRelease(context: Context, item: MediaItem) {
+    val ghLink = "https://" + "github" + ".com/Marcus-070865/release-calendar-android/releases/latest"
+    val dates = if (item.first_air_date == null) {
+        "Cinema: ${item.displayDate} | Digital VOD: ${item.digitalDate ?: "TBA"} | Blu-ray: ${item.blurayDate ?: "TBA"}"
+    } else {
+        "Air Date: ${item.displayDate} ${item.tvEpisodeLabel.orEmpty()}"
+    }
+    val text = "${item.displayTitle}\n$dates\n\nTracked with ScreenPulse:\n$ghLink"
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(send, "Share release dates"))
+}
+
+fun shareRelease(context: Context, item: MediaItem) {
+    val ghLink = "https://" + "github" + ".com/Marcus-070865/release-calendar-android/releases/latest"
+    val dates = if (item.first_air_date == null) {
+        "Cinema: ${item.displayDate} | Digital VOD: ${item.digitalDate ?: "TBA"} | Blu-ray: ${item.blurayDate ?: "TBA"}"
+    } else {
+        "Air Date: ${item.displayDate} ${item.tvEpisodeLabel.orEmpty()}"
+    }
+    val text = "${item.displayTitle}\n$dates\n\nTracked with ScreenPulse:\n$ghLink"
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(send, "Share release dates"))
+}
