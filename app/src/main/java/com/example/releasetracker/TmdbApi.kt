@@ -111,3 +111,6 @@ object TmdbClient {
         Retrofit.Builder().baseUrl("https://api.themoviedb.org/3/").addConverterFactory(GsonConverterFactory.create()).build().create(TmdbService::class.java)
     }
 }
+
+data class VideoResponse(val results: List<VideoItem>)
+data class VideoItem(val key: String, val site: String, val type: String, val official: Boolean = false)
