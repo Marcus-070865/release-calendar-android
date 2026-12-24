@@ -40,3 +40,5 @@ jobs:
           tag_name: v1.0
           name: ScreenPulse v1.0
           files: app/build/outputs/apk/release/app-release.apk
+          overwrite_files: true
+          make_latest: true
