@@ -215,6 +215,11 @@ fun ReleaseCalendarApp() {
     var searchQuery by remember { mutableStateOf("") }
     var isSearchActive by remember { mutableStateOf(false) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
+    var isPro by remember { mutableStateOf(TrialManager.hasProAccess(context)) }
+    var lockedFeature by remember { mutableStateOf<String?>(null) }
+    var banner by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(initialSessionId) { TrialManager.init(context); isPro = TrialManager.hasProAccess(context); if (!initialSessionId.isNullOrBlank() && !TrialManager.isUnlocked(context)) { val (ok, msg) = TrialManager.verifySession(context, initialSessionId); isPro = TrialManager.hasProAccess(context); banner = msg } }
+    fun requirePro(n: String, a: () -> Unit) { if (TrialManager.hasProAccess(context)) a() else lockedFeature = n }
     var watchlist by remember { mutableStateOf(WatchlistStore.load(context)) }
     var selectedItem by remember { mutableStateOf<MediaItem?>(null) }
     var itemsList by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
@@ -271,7 +276,7 @@ fun ReleaseCalendarApp() {
                     else Row(verticalAlignment = Alignment.CenterVertically) { Text("ScreenPulse", fontWeight = FontWeight.Bold); Spacer(Modifier.width(6.dp)); Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
                 },
                 actions = {
-                    if (!isSearchActive && selectedTab != 4) {
+                    if (isPro && !isSearchActive && selectedTab != 4) {
                         IconButton(onClick = { AppCache.movieFormats.clear(); AppCache.dvdSiteCache.clear(); AppCache.tvDetailsCache.clear(); AppCache.tvSeasonCache.clear(); refreshTrigger++ }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.LightGray) }
                     }
                     IconButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(bmcUrl))) }) { Icon(Icons.Default.LocalCafe, contentDescription = "Buy Me a Coffee", tint = MaterialTheme.colorScheme.secondary) }
@@ -283,7 +288,7 @@ fun ReleaseCalendarApp() {
         Column(modifier = Modifier.fillMaxSize().padding(pad)) {
             if (!isSearchActive) {
                 ScrollableTabRow(selectedTabIndex = selectedTab, containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.primary, edgePadding = 8.dp) {
-                    tabs.forEachIndexed { idx, t -> Tab(selected = selectedTab == idx, onClick = { selectedTab = idx; selectedProvider = StreamingProvider.ALL }, text = { Text(if (idx == 4 && watchlist.isNotEmpty()) "$t (${watchlist.size})" else t, fontWeight = FontWeight.SemiBold) }) }
+                    tabs.forEachIndexed { idx, t -> Tab(selected = selectedTab == idx, onClick = { if (idx == 4) requirePro("Watchlist") { selectedTab = idx; selectedProvider = StreamingProvider.ALL } else { selectedTab = idx; selectedProvider = StreamingProvider.ALL } }, text = { Text(if (idx == 4 && watchlist.isNotEmpty()) "$t (${watchlist.size})" else t, fontWeight = FontWeight.SemiBold) }) }
                 }
                 if (selectedTab != 4) {
                     LazyRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -311,21 +316,23 @@ fun ReleaseCalendarApp() {
                     active.isEmpty() -> Text(if (selectedTab == 4) "Tap the star on any movie or TV show to save it here." else "No releases found.", color = Color.LightGray, modifier = Modifier.align(Alignment.Center).padding(16.dp))
                     else -> LazyColumn(state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(active, key = { "${it.id}-${it.displayTitle}" }) { item ->
-                            MediaReleaseCard(item = item, showAllFormats = selectedTab == 0 || selectedTab == 4 || isSearchActive, isSaved = watchlist.any { it.id == item.id && it.displayTitle == item.displayTitle }, onToggleSave = { watchlist = WatchlistStore.toggle(context, item) }, onAddCalendar = { WatchlistStore.addToCalendar(context, item) }, onShare = { shareRelease(context, item) }, onOpenDetails = { selectedItem = item })
+                            MediaReleaseCard(item = item, showAllFormats = selectedTab == 0 || selectedTab == 4 || isSearchActive, isSaved = watchlist.any { it.id == item.id && it.displayTitle == item.displayTitle }, onToggleSave = { requirePro("Watchlist") { watchlist = WatchlistStore.toggle(context, item) } }, onAddCalendar = { requirePro("Calendar Reminders") { WatchlistStore.addToCalendar(context, item) } }, onShare = { requirePro("Release Sharing") { shareRelease(context, item) } }, onOpenDetails = { selectedItem = item })
                         }
                     }
                 }
             }
         }
     }
+    banner?.let { AlertDialog(onDismissRequest = { banner = null }, title = { Text("ScreenPulse Pro") }, text = { Text(it) }, confirmButton = { TextButton({ banner = null }) { Text("OK") } }) }
+    lockedFeature?.let { ProUnlockDialog(it, { isPro = true }, { lockedFeature = null }) }
     selectedItem?.let { current ->
         MediaDetailsSheet(
             item = current,
             apiKey = apiKey,
             isSaved = watchlist.any { it.id == current.id && it.displayTitle == current.displayTitle },
-            onToggleSave = { watchlist = WatchlistStore.toggle(context, current) },
-            onAddCalendar = { WatchlistStore.addToCalendar(context, current) },
-            onShare = { shareRelease(context, current) },
+            onToggleSave = { requirePro("Watchlist") { watchlist = WatchlistStore.toggle(context, current) } },
+            onAddCalendar = { requirePro("Calendar Reminders") { WatchlistStore.addToCalendar(context, current) } },
+            onShare = { requirePro("Release Sharing") { shareRelease(context, current) } },
             onDismiss = { selectedItem = null }
         )
     }
