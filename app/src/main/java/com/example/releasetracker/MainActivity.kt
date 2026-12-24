@@ -203,8 +203,7 @@ suspend fun enrichTvReleases(apiKey: String, shows: List<MediaItem>, startDate: 
     }.awaitAll().filterNotNull()
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun ReleaseCalendarApp(initialSessionId: String? = null) {
     val apiKey = BuildConfig.TMDB_API_KEY
