@@ -1,3 +1,4 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 package com.example.releasetracker
 
 import android.os.Bundle
@@ -203,7 +204,6 @@ suspend fun enrichTvReleases(apiKey: String, shows: List<MediaItem>, startDate: 
     }.awaitAll().filterNotNull()
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun ReleaseCalendarApp(initialSessionId: String? = null) {
     val apiKey = BuildConfig.TMDB_API_KEY
@@ -391,7 +391,6 @@ fun WeekendSpotlightBanner(items: List<MediaItem>, watchlist: List<MediaItem>, o
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MediaDetailsSheet(item: MediaItem, apiKey: String, isSaved: Boolean, onToggleSave: () -> Unit, onAddCalendar: () -> Unit, onShare: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
