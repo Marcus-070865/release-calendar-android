@@ -409,7 +409,7 @@ fun MediaDetailsSheet(item: MediaItem, apiKey: String, isSaved: Boolean, onToggl
             Spacer(Modifier.height(12.dp))
             Text(item.overview.ifBlank { "No synopsis available yet." }, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE2E8F0))
             Spacer(Modifier.height(16.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
                     onClick = {
                         trailerKey?.let { key ->
@@ -418,15 +418,16 @@ fun MediaDetailsSheet(item: MediaItem, apiKey: String, isSaved: Boolean, onToggl
                         }
                     },
                     enabled = !loadingTrailer && trailerKey != null,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null)
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (loadingTrailer) "Finding Trailer..." else if (trailerKey != null) "Watch Trailer" else "No Trailer")
+                    Text(if (loadingTrailer) "Finding..." else if (trailerKey != null) "Watch Trailer" else "No Trailer", maxLines = 1, softWrap = false)
                 }
-                OutlinedButton(onClick = onAddCalendar) { Icon(Icons.Default.EventAvailable, contentDescription = "Calendar") }
-                OutlinedButton(onClick = onShare) { Icon(Icons.Default.Share, contentDescription = "Share") }
-                OutlinedButton(onClick = onToggleSave) { Icon(if (isSaved) Icons.Default.Star else Icons.Outlined.StarBorder, contentDescription = "Save") }
+                FilledTonalIconButton(onClick = onAddCalendar) { Icon(Icons.Default.EventAvailable, contentDescription = "Calendar") }
+                FilledTonalIconButton(onClick = onShare) { Icon(Icons.Default.Share, contentDescription = "Share") }
+                FilledTonalIconButton(onClick = onToggleSave) { Icon(if (isSaved) Icons.Default.Star else Icons.Outlined.StarBorder, contentDescription = "Save") }
             }
             Spacer(Modifier.height(24.dp))
         }
