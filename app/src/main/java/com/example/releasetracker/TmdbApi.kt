@@ -51,6 +51,8 @@ fun formatUkDate(isoDate: String?): String {
 }
 
 interface TmdbService {
+    @GET("{mediaType}/{id}/videos") suspend fun getVideos(@Path("mediaType") mediaType: String, @Path("id") id: Int, @Query("api_key") apiKey: String): VideoResponse
+
     @GET("discover/movie")
     suspend fun getUkCinemaMovies(@Query("api_key") apiKey: String, @Query("region") region: String = "GB", @Query("with_release_type") releaseType: String = "3|2", @Query("release_date.gte") startDate: String, @Query("release_date.lte") endDate: String, @Query("sort_by") sortBy: String = "popularity.desc", @Query("page") page: Int = 1): MediaResponse
 
