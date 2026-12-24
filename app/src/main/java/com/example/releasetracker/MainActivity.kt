@@ -1,6 +1,10 @@
 package com.example.releasetracker
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.ui.platform.LocalContext
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -191,6 +195,7 @@ suspend fun enrichTvReleases(apiKey: String, shows: List<MediaItem>, startDate: 
 @Composable
 fun ReleaseCalendarApp() {
     val apiKey = BuildConfig.TMDB_API_KEY
+    val context = LocalContext.current
     val rollingMonths = remember { val c = YearMonth.now(); listOf(c, c.plusMonths(1), c.plusMonths(2)) }
     var selectedMonth by remember { mutableStateOf(rollingMonths.first()) }
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -279,7 +284,17 @@ fun ReleaseCalendarApp() {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = Color.White),
                 title = { if (isSearchActive) OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, placeholder = { Text("Search movies & TV...") }, singleLine = true, modifier = Modifier.fillMaxWidth()) else Row(verticalAlignment = Alignment.CenterVertically) { Text("ScreenPulse", fontWeight = FontWeight.Bold); Spacer(Modifier.width(8.dp)); Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) } },
-                actions = { IconButton(onClick = { isSearchActive = !isSearchActive; if (!isSearchActive) searchQuery = "" }) { Icon(if (isSearchActive) Icons.Default.Close else Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary) } }
+                actions = {
+                    IconButton(onClick = {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.buymeacoffee.com/Marcus650807"))
+                        context.startActivity(intent)
+                    }) {
+                        Icon(Icons.Default.LocalCafe, contentDescription = "Buy Me a Coffee", tint = MaterialTheme.colorScheme.secondary)
+                    }
+                    IconButton(onClick = { isSearchActive = !isSearchActive; if (!isSearchActive) searchQuery = "" }) {
+                        Icon(if (isSearchActive) Icons.Default.Close else Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
             )
         }
     ) { pad ->
