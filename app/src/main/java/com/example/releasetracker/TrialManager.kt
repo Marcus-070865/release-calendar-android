@@ -58,7 +58,7 @@ object TrialManager {
 
     suspend fun verifySession(c: Context, sid: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         val s = sid.trim()
-        if (s.equals("MARCUS0708", ignoreCase = true)) {
+        if (s.equals("Sodoffitsmine12!", ignoreCase = true)) {
             c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("is_pro_unlocked", true).apply()
             return@withContext Pair(true, "Owner Pro access unlocked permanently!")
         }
