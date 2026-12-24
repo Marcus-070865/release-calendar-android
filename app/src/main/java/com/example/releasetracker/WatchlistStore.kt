@@ -23,8 +23,8 @@ object WatchlistStore {
 
     fun toggle(context: Context, item: MediaItem): List<MediaItem> {
         val current = load(context).toMutableList()
-        val existingIdx = current.indexOfFirst { it.id == item.id && it.displayTitle == item.displayTitle }
-        if (existingIdx >= 0) current.removeAt(existingIdx) else current.add(0, item)
+        val idx = current.indexOfFirst { it.id == item.id && it.displayTitle == item.displayTitle }
+        if (idx >= 0) current.removeAt(idx) else current.add(0, item)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, gson.toJson(current)).apply()
         return current
     }
@@ -32,23 +32,15 @@ object WatchlistStore {
     fun addToCalendar(context: Context, item: MediaItem) {
         val iso = item.rawSortDate.takeIf { it != "9999-99-99" && it.length >= 10 } ?: LocalDate.now().toString()
         val date = try { LocalDate.parse(iso.take(10)) } catch (_: Exception) { LocalDate.now() }
-        val startMillis = date.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val desc = buildString {
-            if (item.first_air_date == null) {
-                append("Cinema: ${item.displayDate}\nDigital VOD: ${item.digitalDate ?: "TBA"}\nBlu-ray: ${item.blurayDate ?: "TBA"}\n\n")
-            } else {
-                append("TV Release: ${item.displayDate} ${item.tvEpisodeLabel.orEmpty()}\n\n")
-            }
-            append(item.overview)
-        }
-        val intent = Intent(Intent.ACTION_INSERT).apply {
+        val startMs = date.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val desc = if (item.first_air_date == null) "Cinema: ${item.displayDate}\nDigital VOD: ${item.digitalDate ?: "TBA"}\nBlu-ray: ${item.blurayDate ?: "TBA"}\n\n${item.overview}" else "TV Release: ${item.displayDate} ${item.tvEpisodeLabel.orEmpty()}\n\n${item.overview}"
+        context.startActivity(Intent(Intent.ACTION_INSERT).apply {
             data = CalendarContract.Events.CONTENT_URI
             putExtra(CalendarContract.Events.TITLE, "Release: ${item.displayTitle}")
             putExtra(CalendarContract.Events.DESCRIPTION, desc)
-            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis)
-            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, startMillis + 3600000L)
-        }
-        context.startActivity(intent)
+            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMs)
+            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, startMs + 3600000L)
+        })
     }
 }
 
@@ -60,24 +52,8 @@ fun shareRelease(context: Context, item: MediaItem) {
         "Air Date: ${item.displayDate} ${item.tvEpisodeLabel.orEmpty()}"
     }
     val text = "${item.displayTitle}\n$dates\n\nTracked with ScreenPulse:\n$ghLink"
-    val send = Intent(Intent.ACTION_SEND).apply {
+    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, text)
-    }
-    context.startActivity(Intent.createChooser(send, "Share release dates"))
-}
-
-fun shareRelease(context: Context, item: MediaItem) {
-    val ghLink = "https://" + "github" + ".com/Marcus-070865/release-calendar-android/releases/latest"
-    val dates = if (item.first_air_date == null) {
-        "Cinema: ${item.displayDate} | Digital VOD: ${item.digitalDate ?: "TBA"} | Blu-ray: ${item.blurayDate ?: "TBA"}"
-    } else {
-        "Air Date: ${item.displayDate} ${item.tvEpisodeLabel.orEmpty()}"
-    }
-    val text = "${item.displayTitle}\n$dates\n\nTracked with ScreenPulse:\n$ghLink"
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, text)
-    }
-    context.startActivity(Intent.createChooser(send, "Share release dates"))
+    }, "Share release dates"))
 }
