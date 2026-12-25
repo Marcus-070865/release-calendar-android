@@ -373,6 +373,15 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
                 }
             } else {
             val active = if (selectedTab == 4 && !isSearchActive) watchlist.sortedBy { it.rawSortDate } else itemsList
+                LaunchedEffect(selectedTab, selectedMonth, active.size, isSearchActive) {
+                    if (!isSearchActive && active.isNotEmpty()) {
+                        val todayIso = LocalDate.now().toString()
+                        val idx = if (selectedTab == 4 || selectedMonth == YearMonth.now()) {
+                            active.indexOfFirst { it.rawSortDate >= todayIso && it.rawSortDate != "9999-99-99" }
+                        } else 0
+                        if (idx >= 0) listState.scrollToItem(idx)
+                    }
+                }
                 when {
                     isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.primary)
                     errorMessage != null -> Text("Error: $errorMessage", color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
