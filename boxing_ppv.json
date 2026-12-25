@@ -1,0 +1,44 @@
+{
+  "events": [
+    {
+      "id": 9001,
+      "title": "Daniel Dubois vs Joseph Parker",
+      "undercard": "Artur Beterbiev vs Dmitry Bivol 2 • Shakur Stevenson vs Floyd Schofield",
+      "date": "2027-02-22",
+      "ukTime": "22:30 GMT",
+      "venue": "Kingdom Arena, Riyadh",
+      "broadcaster": "DAZN PPV / Sky Sports Box Office",
+      "ppvPrice": "£19.99 UK / $69.99 US"
+    },
+    {
+      "id": 9002,
+      "title": "Ryan Garcia vs Teofimo Lopez",
+      "undercard": "Devin Haney vs Jose Ramirez • Arnold Barboza Jr",
+      "date": "2027-05-02",
+      "ukTime": "04:00 BST",
+      "venue": "Times Square, New York",
+      "broadcaster": "DAZN PPV",
+      "ppvPrice": "£19.99 UK / $59.99 US"
+    },
+    {
+      "id": 9003,
+      "title": "Chris Eubank Jr vs Kell Brook",
+      "undercard": "Liam Smith vs Josh Kelly • Ben Whittaker",
+      "date": "2027-04-26",
+      "ukTime": "22:00 BST",
+      "venue": "Tottenham Hotspur Stadium, London",
+      "broadcaster": "Sky Sports Box Office",
+      "ppvPrice": "£19.95 UK"
+    },
+    {
+      "id": 9004,
+      "title": "Moses Itauma vs Arslanbek Makhmudov",
+      "undercard": "Nick Ball vs TJ Doheny • Heavyweight Contender Clash",
+      "date": "2027-03-15",
+      "ukTime": "22:15 GMT",
+      "venue": "Co-op Live, Manchester",
+      "broadcaster": "TNT Sports Box Office",
+      "ppvPrice": "£19.99 UK"
+    }
+  ]
+}

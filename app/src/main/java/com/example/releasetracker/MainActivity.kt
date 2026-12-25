@@ -233,6 +233,7 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
     var watchlist by remember { mutableStateOf(WatchlistStore.load(context)) }
     var selectedItem by remember { mutableStateOf<MediaItem?>(null) }
     var itemsList by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var boxingEvents by remember { mutableStateOf<List<BoxingEvent>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val tabs = listOf("UK Cinema", "Digital VOD", "US TV", "UK TV", "Watchlist")
@@ -302,14 +303,14 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
                 ScrollableTabRow(selectedTabIndex = selectedTab, containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.primary, edgePadding = 8.dp) {
                     tabs.forEachIndexed { idx, t -> Tab(selected = selectedTab == idx, onClick = { if (idx == 4) requirePro("Watchlist") { selectedTab = idx; selectedProvider = StreamingProvider.ALL } else { selectedTab = idx; selectedProvider = StreamingProvider.ALL } }, text = { Text(if (idx == 4 && watchlist.isNotEmpty()) "$t (${watchlist.size})" else t, fontWeight = FontWeight.SemiBold) }) }
                 }
-                if (selectedTab != 4) {
+                if (selectedTab != 4 && selectedTab != 5) {
                     LazyRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(rollingMonths) { m -> FilterChip(selected = selectedMonth == m, onClick = { selectedMonth = m }, label = { Text(m.format(monthFmt)) }) }
                         if (selectedMonth == YearMonth.now() && itemsList.isNotEmpty()) {
                             item { AssistChip(onClick = { val today = LocalDate.now().toString(); val i = itemsList.indexOfFirst { it.rawSortDate >= today }.coerceAtLeast(0); scope.launch { listState.animateScrollToItem(i) } }, label = { Text("Jump to Today") }) }
                         }
                     }
-                    if (selectedTab != 0) {
+                    if (selectedTab != 0 && selectedTab != 5) {
                         val provs = if (selectedTab == 3) StreamingProvider.entries.filter { it.isUk } else StreamingProvider.entries
                         LazyRow(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(provs) { p -> FilterChip(selected = selectedProvider == p, onClick = { selectedProvider = p }, label = { Text(p.label) }) }
@@ -317,11 +318,29 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
                     }
                 }
             }
-            if (!isSearchActive && selectedTab != 4 && selectedMonth == YearMonth.now() && !isLoading) {
+            if (!isSearchActive && selectedTab != 4 && selectedTab != 5 && selectedMonth == YearMonth.now() && !isLoading) {
                 WeekendSpotlightBanner(items = itemsList, watchlist = watchlist, onSelect = { selectedItem = it })
             }
             Box(modifier = Modifier.fillMaxSize()) {
-                val active = if (selectedTab == 4 && !isSearchActive) watchlist.sortedBy { it.rawSortDate } else itemsList
+                if (selectedTab == 5) {
+                val filteredBoxing = if (searchQuery.isBlank()) boxingEvents else boxingEvents.filter { it.title.contains(searchQuery, true) || it.undercard.contains(searchQuery, true) || it.broadcaster.contains(searchQuery, true) }
+                when {
+                    isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.primary)
+                    errorMessage != null -> Text("Error: $errorMessage", color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
+                    filteredBoxing.isEmpty() -> Text("No Boxing PPV events found.", color = Color.LightGray, modifier = Modifier.align(Alignment.Center).padding(16.dp))
+                    else -> LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(filteredBoxing, key = { it.id }) { ev ->
+                            BoxingEventCard(
+                                ev = ev,
+                                onCalendar = { requirePro("Calendar Reminders") { BoxingRepository.addFightCalendar(context, ev) } },
+                                onTrailer = { requirePro("Official Trailers") { BoxingRepository.openPromoTrailer(context, ev) } },
+                                onShare = { requirePro("Release Sharing") { BoxingRepository.shareFight(context, ev) } }
+                            )
+                        }
+                    }
+                }
+            } else {
+            val active = if (selectedTab == 4 && !isSearchActive) watchlist.sortedBy { it.rawSortDate } else itemsList
                 when {
                     isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.primary)
                     errorMessage != null -> Text("Error: $errorMessage", color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
@@ -335,6 +354,7 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
             }
         }
     }
+        }
     banner?.let { msg ->
         AlertDialog(onDismissRequest = { banner = null }, title = { Text("ScreenPulse Pro") }, text = { Text(msg) }, confirmButton = { TextButton(onClick = { banner = null }) { Text("OK") } })
     }
