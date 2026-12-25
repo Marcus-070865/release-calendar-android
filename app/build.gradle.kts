@@ -18,8 +18,8 @@ android {
         applicationId = "com.example.releasetracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 3
+        versionName = "1.2"
 
         val tmdbKey = System.getenv("TMDB_API_KEY")
             ?: localProps.getProperty("TMDB_API_KEY")
