@@ -34,13 +34,13 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: screenpulse-dev-test-apk
-          path: app/build/outputs/apk/github/release/app-release.apk
+          path: app/build/outputs/apk/github/release/*.apk
       - name: Publish Public GitHub Release (main branch)
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.3
           name: ScreenPulse v1.3
-          files: app/build/outputs/apk/github/release/app-release.apk
+          files: app/build/outputs/apk/github/release/*.apk
           overwrite_files: true
           make_latest: true
