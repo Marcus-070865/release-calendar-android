@@ -39,39 +39,47 @@ object BoxingRepository {
     private val FEED_URL = "https://raw.githubusercontent." + "com/Marcus-070865/release-calendar-android/main/boxing_ppv.json"
 
     val fallbackEvents = listOf(
-        BoxingEvent(8901, "RESULT: Cédric Doumbé def. Jake Paul (KO R6)", "Chantelle Cameron def. Mikaela Mayer (UD 10) • Alistair Overeem def. Errol Zimmerman (KO R5)", "2026-12-24", "FINAL RESULT", "Coca-Cola Arena, Dubai", "DAZN PPV", "Completed"),
-        BoxingEvent(8902, "RESULT: Anthony Cacace def. Nick Ball (UD 12)", "WBA Super-Featherweight World Title • Devin Haney def. Liam Paro (UD 12)", "2026-12-19", "FINAL RESULT", "SSE Arena, Belfast", "TNT Sports", "Completed"),
-        BoxingEvent(9001, "Amanda Serrano vs Skye Falzon", "Featherweight World Title Unification", "2027-01-09", "01:00 GMT", "San Juan, Puerto Rico", "DAZN", "Included / PPV"),
-        BoxingEvent(9002, "Molly McCann vs Chloe Watson", "Commonwealth Title Clash", "2027-01-16", "22:00 GMT", "M&S Bank Arena, Liverpool", "DAZN", "UK Broadcast"),
-        BoxingEvent(9003, "Daniel Dubois vs Joseph Parker", "WBO Heavyweight World Championship", "2027-01-30", "22:30 GMT", "Co-op Live, Manchester", "DAZN PPV", "£19.99 UK"),
-        BoxingEvent(9004, "Moses Itauma vs Arslanbek Makhmudov", "Heavyweight Contender Showdown", "2027-02-06", "21:30 GMT", "O2 Arena, London", "DAZN", "UK Broadcast"),
-        BoxingEvent(9005, "Ryan Garcia vs Teofimo Lopez", "Welterweight World Title", "2027-02-06", "23:30 GMT", "T-Mobile Arena, Las Vegas", "DAZN PPV", "£19.99 UK"),
-        BoxingEvent(9006, "Jaron Ennis vs Josh Kelly", "Super Welterweight World Title", "2027-02-27", "00:00 GMT", "State Farm Arena, Atlanta", "DAZN", "UK Broadcast")
+        BoxingEvent(8901, "RESULT: Cédric Doumbé def. Jake Paul (KO R6)", "Chantelle Cameron def. Mikaela Mayer (UD 10) • Alistair Overeem def. Errol Zimmerman (TKO R5)", "2026-12-24", "FINAL RESULT", "Coca-Cola Arena, Dubai", "DAZN PPV", "Completed"),
+        BoxingEvent(8902, "RESULT: Jarrell Miller def. Tony Yoka (TKO R4)", "Theophilous Allotey def. Charlie Edwards (TKO 10) • Samuel Takyi def. Reece Bellotti (UD 10)", "2026-12-20", "FINAL RESULT", "Grand Arena, Accra", "DAZN", "Completed"),
+        BoxingEvent(8903, "RESULT: Devin Haney def. Liam Paro (UD 12)", "Brian Norman Jr def. Abel Ramos (UD 10) • Anthony Cacace def. Nick Ball (UD 12, Belfast)", "2026-12-19", "FINAL RESULT", "Chase Center, San Francisco", "DAZN / TNT Sports", "Completed"),
+        BoxingEvent(8900, "RESULT: Anthony Joshua def. Tyson Fury (MD 12)", "WBA Super World Heavyweight Title (114-114, 116-112, 116-112) • Martin Bakole def. Deontay Wilder (KO R3)", "2026-12-11", "FINAL RESULT", "Principality Stadium, Cardiff", "Netflix", "Completed"),
+        BoxingEvent(9001, "Amanda Serrano vs Skye Falzon", "WBO World Featherweight Title • Collazo vs Canoy", "2027-01-09", "23:00 GMT", "Coliseo Jose Miguel Agrelot, San Juan", "DAZN", "Included with DAZN"),
+        BoxingEvent(9002, "Tenshin Nasukawa vs Antonio Vargas", "Shokichi Iwata vs Rene Santiago (Unified WBA/WBC/WBO Light Flyweight)", "2027-01-11", "08:15 GMT", "Toyota Arena, Tokyo", "DAZN / Prime Video", "Included with DAZN"),
+        BoxingEvent(9003, "Molly McCann vs Chloe Watson", "Commonwealth Title • Peter McGrail vs Ionut Baluta • Jack Rafferty", "2027-01-16", "22:00 GMT", "M&S Bank Arena, Liverpool", "DAZN", "Included with DAZN"),
+        BoxingEvent(9004, "Janibek Alimkhanuly vs Jacob Bank", "WBO World Super Middleweight Title • Arnold Barboza Jr vs Oscar Duarte", "2027-01-23", "17:00 GMT", "Forum Horsens, Denmark", "DAZN", "Included with DAZN"),
+        BoxingEvent(9005, "Daniel Dubois vs Joseph Parker", "WBO World Heavyweight Championship • Queensberry Retribution Card", "2027-01-30", "22:00 GMT", "Co-op Live, Manchester", "DAZN PPV", "£19.99 UK")
     )
 
+    private fun filterRollingWindow(all: List<BoxingEvent>): List<BoxingEvent> {
+        val today = LocalDate.now()
+        val minResultDate = today.minusDays(9)
+        val maxUpcomingDate = today.plusWeeks(4)
+        return all.filter { ev ->
+            val d = runCatching { LocalDate.parse(ev.date.take(10)) }.getOrNull() ?: return@filter true
+            val isResult = ev.ukTime == "FINAL RESULT" || ev.title.startsWith("RESULT:")
+            if (isResult) {
+                // Keep results from the previous 9 days, plus pinned mega-fights (id == 8900)
+                ev.id == 8900 || (!d.isBefore(minResultDate) && !d.isAfter(today))
+            } else {
+                // Keep upcoming main events within the next 4 weeks (28 days)
+                !d.isBefore(today) && !d.isAfter(maxUpcomingDate)
+            }
+        }
+    }
+
     suspend fun fetchEvents(): List<BoxingEvent> = withContext(Dispatchers.IO) {
-        runCatching {
+        val rawList = runCatching {
             val conn = (URL(FEED_URL).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000 }
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
             val arr = json.optJSONArray("events") ?: return@runCatching fallbackEvents
             val list = mutableListOf<BoxingEvent>()
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                list.add(
-                    BoxingEvent(
-                        id = o.optInt("id", i + 9000),
-                        title = o.optString("title"),
-                        undercard = o.optString("undercard"),
-                        date = o.optString("date"),
-                        ukTime = o.optString("ukTime", "22:00 GMT"),
-                        venue = o.optString("venue"),
-                        broadcaster = o.optString("broadcaster", "DAZN PPV"),
-                        ppvPrice = o.optString("ppvPrice", "PPV")
-                    )
-                )
+                list.add(BoxingEvent(o.optInt("id", i + 9000), o.optString("title"), o.optString("undercard"), o.optString("date"), o.optString("ukTime", "22:00 GMT"), o.optString("venue"), o.optString("broadcaster", "DAZN"), o.optString("ppvPrice", "PPV")))
             }
-            if (list.isEmpty()) fallbackEvents else list.sortedBy { it.date }
+            if (list.isEmpty()) fallbackEvents else list
         }.getOrElse { fallbackEvents }
+        filterRollingWindow(rawList)
     }
 
     fun addFightCalendar(c: Context, ev: BoxingEvent) {
