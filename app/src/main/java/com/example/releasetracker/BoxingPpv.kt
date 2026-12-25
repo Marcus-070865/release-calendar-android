@@ -38,27 +38,36 @@ data class BoxingEvent(
 object BoxingRepository {
     private val FEED_URL = "https://raw.githubusercontent." + "com/Marcus-070865/release-calendar-android/main/boxing_ppv.json"
 
+    private val fallbackEvents = listOf(
+        BoxingEvent(9001, "Daniel Dubois vs Joseph Parker", "Artur Beterbiev vs Dmitry Bivol 2 • Shakur Stevenson vs Floyd Schofield", "2027-02-22", "22:30 GMT", "Kingdom Arena, Riyadh", "DAZN PPV / Sky Sports Box Office", "£19.99 UK / $69.99 US"),
+        BoxingEvent(9004, "Moses Itauma vs Arslanbek Makhmudov", "Nick Ball vs TJ Doheny • Heavyweight Contender Clash", "2027-03-15", "22:15 GMT", "Co-op Live, Manchester", "TNT Sports Box Office", "£19.99 UK"),
+        BoxingEvent(9003, "Chris Eubank Jr vs Kell Brook", "Liam Smith vs Josh Kelly • Ben Whittaker", "2027-04-26", "22:00 BST", "Tottenham Hotspur Stadium, London", "Sky Sports Box Office", "£19.95 UK"),
+        BoxingEvent(9002, "Ryan Garcia vs Teofimo Lopez", "Devin Haney vs Jose Ramirez • Arnold Barboza Jr", "2027-05-02", "04:00 BST", "Times Square, New York", "DAZN PPV", "£19.99 UK / $59.99 US")
+    )
+
     suspend fun fetchEvents(): List<BoxingEvent> = withContext(Dispatchers.IO) {
-        val conn = (URL(FEED_URL).openConnection() as HttpURLConnection).apply { connectTimeout = 10000; readTimeout = 10000 }
-        val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-        val arr = json.optJSONArray("events") ?: return@withContext emptyList()
-        val list = mutableListOf<BoxingEvent>()
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            list.add(
-                BoxingEvent(
-                    id = o.optInt("id", i + 9000),
-                    title = o.optString("title"),
-                    undercard = o.optString("undercard"),
-                    date = o.optString("date"),
-                    ukTime = o.optString("ukTime", "22:00 GMT"),
-                    venue = o.optString("venue"),
-                    broadcaster = o.optString("broadcaster", "DAZN PPV"),
-                    ppvPrice = o.optString("ppvPrice", "PPV")
+        runCatching {
+            val conn = (URL(FEED_URL).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000 }
+            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            val arr = json.optJSONArray("events") ?: return@runCatching fallbackEvents
+            val list = mutableListOf<BoxingEvent>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                list.add(
+                    BoxingEvent(
+                        id = o.optInt("id", i + 9000),
+                        title = o.optString("title"),
+                        undercard = o.optString("undercard"),
+                        date = o.optString("date"),
+                        ukTime = o.optString("ukTime", "22:00 GMT"),
+                        venue = o.optString("venue"),
+                        broadcaster = o.optString("broadcaster", "DAZN PPV"),
+                        ppvPrice = o.optString("ppvPrice", "PPV")
+                    )
                 )
-            )
-        }
-        list.sortedBy { it.date }
+            }
+            if (list.isEmpty()) fallbackEvents else list.sortedBy { it.date }
+        }.getOrElse { fallbackEvents }
     }
 
     fun addFightCalendar(c: Context, ev: BoxingEvent) {
