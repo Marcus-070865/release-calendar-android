@@ -54,17 +54,17 @@ object BoxingRepository {
         val today = LocalDate.now()
         val minResultDate = today.minusDays(9)
         val maxUpcomingDate = today.plusWeeks(4)
-        return all.filter { ev ->
-            val d = runCatching { LocalDate.parse(ev.date.take(10)) }.getOrNull() ?: return@filter true
+        val upcoming = all.filter { ev ->
             val isResult = ev.ukTime == "FINAL RESULT" || ev.title.startsWith("RESULT:")
-            if (isResult) {
-                // Keep results from the previous 9 days, plus pinned mega-fights (id == 8900)
-                ev.id == 8900 || (!d.isBefore(minResultDate) && !d.isAfter(today))
-            } else {
-                // Keep upcoming main events within the next 4 weeks (28 days)
-                !d.isBefore(today) && !d.isAfter(maxUpcomingDate)
-            }
-        }
+            val d = runCatching { LocalDate.parse(ev.date.take(10)) }.getOrNull() ?: return@filter false
+            !isResult && !d.isBefore(today) && !d.isAfter(maxUpcomingDate)
+        }.sortedBy { it.date }
+        val results = all.filter { ev ->
+            val isResult = ev.ukTime == "FINAL RESULT" || ev.title.startsWith("RESULT:")
+            val d = runCatching { LocalDate.parse(ev.date.take(10)) }.getOrNull() ?: return@filter false
+            isResult && (ev.id == 8900 || (!d.isBefore(minResultDate) && !d.isAfter(today)))
+        }.sortedByDescending { it.date }
+        return upcoming + results
     }
 
     suspend fun fetchEvents(): List<BoxingEvent> = withContext(Dispatchers.IO) {
@@ -131,7 +131,7 @@ fun BoxingEventCard(
                     shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
-                        if (isResult) "FINAL RESULT • ${ev.date}" else "MAIN EVENT • ${ev.date} • ${ev.ukTime}",
+                        if (isResult) "FINAL RESULT • ${formatUkDate(ev.date)}" else "MAIN EVENT • ${formatUkDate(ev.date)} • ${ev.ukTime}",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
