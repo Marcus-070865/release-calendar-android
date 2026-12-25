@@ -285,7 +285,13 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = Color.White),
                 title = {
                     if (isSearchActive) OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, placeholder = { Text("Search movies & TV...") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    else Row(verticalAlignment = Alignment.CenterVertically) { Text("WatchBeacon", modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { lockedFeature = "Owner Unlock" }), fontWeight = FontWeight.Bold); Spacer(Modifier.width(6.dp)); Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                    else Row(verticalAlignment = Alignment.CenterVertically) { Text("WatchBeacon", modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { lockedFeature = "Owner Unlock" }), fontWeight = FontWeight.Bold); Spacer(Modifier.width(6.dp)); Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        if (TrialManager.isUnlocked(context)) {
+                            Spacer(Modifier.width(6.dp))
+                            Surface(color = Color(0xFF065F46), shape = RoundedCornerShape(6.dp)) {
+                                Text("PRO", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF34D399))
+                            }
+                        } }
                 },
                 actions = {
                     if (isPro && !isSearchActive && selectedTab != 4) {
@@ -294,7 +300,8 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
                         IconButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(bmcUrl))) }) { Icon(Icons.Default.LocalCafe, contentDescription = "Buy Me a Coffee", tint = MaterialTheme.colorScheme.secondary) }
                             }
                     }
-                    IconButton(onClick = { isSearchActive = !isSearchActive; if (!isSearchActive) searchQuery = "" }) { Icon(if (isSearchActive) Icons.Default.Close else Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary) }
+                    IconButton(onClick = { showBackupSheet = true }) { Icon(Icons.Default.Settings, contentDescription = "Backup & Pro Settings", tint = Color.LightGray) }
+                        IconButton(onClick = { isSearchActive = !isSearchActive; if (!isSearchActive) searchQuery = "" }) { Icon(if (isSearchActive) Icons.Default.Close else Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary) }
                 }
             )
         }
