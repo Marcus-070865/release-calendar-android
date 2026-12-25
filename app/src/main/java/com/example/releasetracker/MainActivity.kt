@@ -235,7 +235,7 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
     var watchlist by remember { mutableStateOf(WatchlistStore.load(context)) }
     var selectedItem by remember { mutableStateOf<MediaItem?>(null) }
     var itemsList by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
-    var boxingEvents by remember { mutableStateOf<List<BoxingEvent>>(emptyList()) }
+    var boxingEvents by remember { mutableStateOf(BoxingRepository.fallbackEvents) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val tabs = listOf("UK Cinema", "Digital VOD", "US TV", "UK TV", "Watchlist", "Boxing PPV")
@@ -272,10 +272,12 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
                         val blocked = setOf(10763, 10764, 10766, 10767)
                         val soaps = setOf("emmerdale", "eastenders", "coronation street", "hollyoaks", "casualty", "doctors", "neighbours", "home and away")
                         val c = (disc + cats).distinctBy { it.id }.filter { s -> val t = s.displayTitle.lowercase(); t.contains("8 out of 10 cats") || (soaps.none { t.contains(it) } && s.genre_ids.none { it in blocked }) }
+                        val bfqPoster = if (isUk && start <= "2026-12-26" && end >= "2026-12-26") runCatching { TmdbClient.api.searchMedia(apiKey, "Big Fat Quiz").results.firstOrNull { !it.poster_path.isNullOrBlank() }?.poster_path }.getOrNull() else null
                         val bfq = if (isUk && start <= "2026-12-26" && end >= "2026-12-26") listOf(
                             MediaItem(
                                 id = 992026,
                                 name = "The Big Fat Quiz of the Year 2026",
+                                poster_path = bfqPoster,
                                 first_air_date = "2026-12-26",
                                 media_type = "tv",
                                 genre_ids = listOf(35),
