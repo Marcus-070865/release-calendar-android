@@ -39,10 +39,14 @@ object BoxingRepository {
     private val FEED_URL = "https://raw.githubusercontent." + "com/Marcus-070865/release-calendar-android/main/boxing_ppv.json"
 
     private val fallbackEvents = listOf(
-        BoxingEvent(9001, "Daniel Dubois vs Joseph Parker", "Artur Beterbiev vs Dmitry Bivol 2 • Shakur Stevenson vs Floyd Schofield", "2027-02-22", "22:30 GMT", "Kingdom Arena, Riyadh", "DAZN PPV / Sky Sports Box Office", "£19.99 UK / $69.99 US"),
-        BoxingEvent(9004, "Moses Itauma vs Arslanbek Makhmudov", "Nick Ball vs TJ Doheny • Heavyweight Contender Clash", "2027-03-15", "22:15 GMT", "Co-op Live, Manchester", "TNT Sports Box Office", "£19.99 UK"),
-        BoxingEvent(9003, "Chris Eubank Jr vs Kell Brook", "Liam Smith vs Josh Kelly • Ben Whittaker", "2027-04-26", "22:00 BST", "Tottenham Hotspur Stadium, London", "Sky Sports Box Office", "£19.95 UK"),
-        BoxingEvent(9002, "Ryan Garcia vs Teofimo Lopez", "Devin Haney vs Jose Ramirez • Arnold Barboza Jr", "2027-05-02", "04:00 BST", "Times Square, New York", "DAZN PPV", "£19.99 UK / $59.99 US")
+        BoxingEvent(8901, "RESULT: Cédric Doumbé def. Jake Paul (KO R6)", "Chantelle Cameron def. Mikaela Mayer (UD 10) • Alistair Overeem def. Errol Zimmerman (KO R5)", "2026-12-24", "FINAL RESULT", "Coca-Cola Arena, Dubai", "DAZN PPV", "Completed"),
+        BoxingEvent(8902, "RESULT: Anthony Cacace def. Nick Ball (UD 12)", "WBA Super-Featherweight World Title • Devin Haney def. Liam Paro (UD 12)", "2026-12-19", "FINAL RESULT", "SSE Arena, Belfast", "TNT Sports", "Completed"),
+        BoxingEvent(9001, "Amanda Serrano vs Skye Falzon", "Featherweight World Title Unification", "2027-01-09", "01:00 GMT", "San Juan, Puerto Rico", "DAZN", "Included / PPV"),
+        BoxingEvent(9002, "Molly McCann vs Chloe Watson", "Commonwealth Title Clash", "2027-01-16", "22:00 GMT", "M&S Bank Arena, Liverpool", "DAZN", "UK Broadcast"),
+        BoxingEvent(9003, "Daniel Dubois vs Joseph Parker", "WBO Heavyweight World Championship", "2027-01-30", "22:30 GMT", "Co-op Live, Manchester", "DAZN PPV", "£19.99 UK"),
+        BoxingEvent(9004, "Moses Itauma vs Arslanbek Makhmudov", "Heavyweight Contender Showdown", "2027-02-06", "21:30 GMT", "O2 Arena, London", "DAZN", "UK Broadcast"),
+        BoxingEvent(9005, "Ryan Garcia vs Teofimo Lopez", "Welterweight World Title", "2027-02-06", "23:30 GMT", "T-Mobile Arena, Las Vegas", "DAZN PPV", "£19.99 UK"),
+        BoxingEvent(9006, "Jaron Ennis vs Josh Kelly", "Super Welterweight World Title", "2027-02-27", "00:00 GMT", "State Farm Arena, Atlanta", "DAZN", "UK Broadcast")
     )
 
     suspend fun fetchEvents(): List<BoxingEvent> = withContext(Dispatchers.IO) {

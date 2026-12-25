@@ -1,44 +1,84 @@
 {
   "events": [
     {
+      "id": 8901,
+      "title": "RESULT: C\u00e9dric Doumb\u00e9 def. Jake Paul (KO R6)",
+      "undercard": "Chantelle Cameron def. Mikaela Mayer (UD 10) \u2022 Alistair Overeem def. Errol Zimmerman (KO R5)",
+      "date": "2026-12-24",
+      "ukTime": "FINAL RESULT",
+      "venue": "Coca-Cola Arena, Dubai",
+      "broadcaster": "DAZN PPV",
+      "ppvPrice": "Completed"
+    },
+    {
+      "id": 8902,
+      "title": "RESULT: Anthony Cacace def. Nick Ball (UD 12)",
+      "undercard": "WBA Super-Featherweight World Title \u2022 Devin Haney def. Liam Paro (UD 12)",
+      "date": "2026-12-19",
+      "ukTime": "FINAL RESULT",
+      "venue": "SSE Arena, Belfast",
+      "broadcaster": "TNT Sports",
+      "ppvPrice": "Completed"
+    },
+    {
       "id": 9001,
-      "title": "Daniel Dubois vs Joseph Parker",
-      "undercard": "Artur Beterbiev vs Dmitry Bivol 2 • Shakur Stevenson vs Floyd Schofield",
-      "date": "2027-02-22",
-      "ukTime": "22:30 GMT",
-      "venue": "Kingdom Arena, Riyadh",
-      "broadcaster": "DAZN PPV / Sky Sports Box Office",
-      "ppvPrice": "£19.99 UK / $69.99 US"
+      "title": "Amanda Serrano vs Skye Falzon",
+      "undercard": "Featherweight World Title Unification",
+      "date": "2027-01-09",
+      "ukTime": "01:00 GMT",
+      "venue": "San Juan, Puerto Rico",
+      "broadcaster": "DAZN",
+      "ppvPrice": "Included / PPV"
     },
     {
       "id": 9002,
-      "title": "Ryan Garcia vs Teofimo Lopez",
-      "undercard": "Devin Haney vs Jose Ramirez • Arnold Barboza Jr",
-      "date": "2027-05-02",
-      "ukTime": "04:00 BST",
-      "venue": "Times Square, New York",
-      "broadcaster": "DAZN PPV",
-      "ppvPrice": "£19.99 UK / $59.99 US"
+      "title": "Molly McCann vs Chloe Watson",
+      "undercard": "Commonwealth Title Clash",
+      "date": "2027-01-16",
+      "ukTime": "22:00 GMT",
+      "venue": "M&S Bank Arena, Liverpool",
+      "broadcaster": "DAZN",
+      "ppvPrice": "UK Broadcast"
     },
     {
       "id": 9003,
-      "title": "Chris Eubank Jr vs Kell Brook",
-      "undercard": "Liam Smith vs Josh Kelly • Ben Whittaker",
-      "date": "2027-04-26",
-      "ukTime": "22:00 BST",
-      "venue": "Tottenham Hotspur Stadium, London",
-      "broadcaster": "Sky Sports Box Office",
-      "ppvPrice": "£19.95 UK"
+      "title": "Daniel Dubois vs Joseph Parker",
+      "undercard": "WBO Heavyweight World Championship",
+      "date": "2027-01-30",
+      "ukTime": "22:30 GMT",
+      "venue": "Co-op Live, Manchester",
+      "broadcaster": "DAZN PPV",
+      "ppvPrice": "\u00a319.99 UK"
     },
     {
       "id": 9004,
       "title": "Moses Itauma vs Arslanbek Makhmudov",
-      "undercard": "Nick Ball vs TJ Doheny • Heavyweight Contender Clash",
-      "date": "2027-03-15",
-      "ukTime": "22:15 GMT",
-      "venue": "Co-op Live, Manchester",
-      "broadcaster": "TNT Sports Box Office",
-      "ppvPrice": "£19.99 UK"
+      "undercard": "Heavyweight Contender Showdown",
+      "date": "2027-02-06",
+      "ukTime": "21:30 GMT",
+      "venue": "O2 Arena, London",
+      "broadcaster": "DAZN",
+      "ppvPrice": "UK Broadcast"
+    },
+    {
+      "id": 9005,
+      "title": "Ryan Garcia vs Teofimo Lopez",
+      "undercard": "Welterweight World Title",
+      "date": "2027-02-06",
+      "ukTime": "23:30 GMT",
+      "venue": "T-Mobile Arena, Las Vegas",
+      "broadcaster": "DAZN PPV",
+      "ppvPrice": "\u00a319.99 UK"
+    },
+    {
+      "id": 9006,
+      "title": "Jaron Ennis vs Josh Kelly",
+      "undercard": "Super Welterweight World Title",
+      "date": "2027-02-27",
+      "ukTime": "00:00 GMT",
+      "venue": "State Farm Arena, Atlanta",
+      "broadcaster": "DAZN",
+      "ppvPrice": "UK Broadcast"
     }
   ]
 }

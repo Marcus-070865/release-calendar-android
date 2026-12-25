@@ -272,7 +272,20 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
                         val blocked = setOf(10763, 10764, 10766, 10767)
                         val soaps = setOf("emmerdale", "eastenders", "coronation street", "hollyoaks", "casualty", "doctors", "neighbours", "home and away")
                         val c = (disc + cats).distinctBy { it.id }.filter { s -> val t = s.displayTitle.lowercase(); t.contains("8 out of 10 cats") || (soaps.none { t.contains(it) } && s.genre_ids.none { it in blocked }) }
-                        itemsList = enrichTvReleases(apiKey, c, start, end).sortedBy { it.rawSortDate }
+                        val bfq = if (isUk && start <= "2026-12-26" && end >= "2026-12-26") listOf(
+                            MediaItem(
+                                id = 992026,
+                                name = "The Big Fat Quiz of the Year 2026",
+                                first_air_date = "2026-12-26",
+                                media_type = "tv",
+                                genre_ids = listOf(35),
+                                overview = "Jimmy Carr quizzes Richard Ayoade, Katherine Ryan, Roisin Conaty, Phil Wang, Sophie Willan and Sam Campbell on the biggest news, pop culture and viral moments of 2026. Airs Boxing Day at 9:00 PM on Channel 4.",
+                                tvStatusBadge = "BOXING DAY SPECIAL",
+                                tvEpisodeLabel = "Channel 4 • 9:00 PM",
+                                overrideSortDate = "2026-12-26"
+                            )
+                        ) else emptyList()
+                        itemsList = (bfq + enrichTvReleases(apiKey, c, start, end)).sortedBy { it.rawSortDate }
                     }
                 }
             }
