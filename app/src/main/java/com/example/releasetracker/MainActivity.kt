@@ -287,9 +287,11 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
                 },
                 actions = {
                     if (isPro && !isSearchActive && selectedTab != 4) {
+                        if (!TrialManager.isUnlocked(context)) {
                         IconButton(onClick = { AppCache.movieFormats.clear(); AppCache.dvdSiteCache.clear(); AppCache.tvDetailsCache.clear(); AppCache.tvSeasonCache.clear(); refreshTrigger++ }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.LightGray) }
                     }
                     IconButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(bmcUrl))) }) { Icon(Icons.Default.LocalCafe, contentDescription = "Buy Me a Coffee", tint = MaterialTheme.colorScheme.secondary) }
+                        }
                     IconButton(onClick = { isSearchActive = !isSearchActive; if (!isSearchActive) searchQuery = "" }) { Icon(if (isSearchActive) Icons.Default.Close else Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary) }
                 }
             )
