@@ -18,8 +18,8 @@ android {
         applicationId = "com.example.releasetracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.2"
+        versionCode = 9
+        versionName = "1.3"
 
         val tmdbKey = System.getenv("TMDB_API_KEY")
             ?: localProps.getProperty("TMDB_API_KEY")
@@ -39,6 +39,17 @@ android {
         }
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") {
+            dimension = "distribution"
+            buildConfigField("String", "STORE_CHANNEL", "\"GITHUB\"")
+        }
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("String", "STORE_CHANNEL", "\"PLAY\"")
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false

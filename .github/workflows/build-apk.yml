@@ -28,19 +28,19 @@ jobs:
           KEYSTORE_FILE: ${{ github.workspace }}/release-key.jks
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease
+        run: gradle assembleGithubRelease
       - name: Upload Private Test APK (dev branch)
         if: github.ref == 'refs/heads/dev'
         uses: actions/upload-artifact@v5
         with:
           name: screenpulse-dev-test-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/github/release/app-release.apk
       - name: Publish Public GitHub Release (main branch)
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2
-          name: ScreenPulse v1.2
-          files: app/build/outputs/apk/release/app-release.apk
+          tag_name: v1.3
+          name: ScreenPulse v1.3
+          files: app/build/outputs/apk/github/release/app-release.apk
           overwrite_files: true
           make_latest: true

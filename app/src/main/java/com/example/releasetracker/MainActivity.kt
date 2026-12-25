@@ -219,6 +219,7 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
     var refreshTrigger by remember { mutableIntStateOf(0) }
     var isPro by remember { mutableStateOf(TrialManager.hasProAccess(context)) }
     var lockedFeature by remember { mutableStateOf<String?>(null) }
+    var showBackupSheet by remember { mutableStateOf(false) }
     var banner by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(initialSessionId) {
         TrialManager.init(context)
@@ -357,6 +358,16 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
         }
     banner?.let { msg ->
         AlertDialog(onDismissRequest = { banner = null }, title = { Text("ScreenPulse Pro") }, text = { Text(msg) }, confirmButton = { TextButton(onClick = { banner = null }) { Text("OK") } })
+    }
+    if (showBackupSheet) {
+        BackupAndSettingsSheet(
+            watchlist = watchlist,
+            isPro = isPro,
+            onWatchlistUpdated = { watchlist = it },
+            onRequestPro = { feat, action -> requirePro(feat, action) },
+            onOpenRestorePurchase = { lockedFeature = "Restore Pro Purchase" },
+            onDismiss = { showBackupSheet = false }
+        )
     }
     lockedFeature?.let { feat ->
         ProUnlockDialog(featureName = feat, onUnlocked = { isPro = true }, onDismiss = { lockedFeature = null })
