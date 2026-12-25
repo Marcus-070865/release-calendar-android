@@ -109,21 +109,49 @@ fun BoxingEventCard(
     onTrailer: () -> Unit,
     onShare: () -> Unit
 ) {
+    val isResult = ev.ukTime == "FINAL RESULT" || ev.title.startsWith("RESULT:")
+    val cleanTitle = ev.title.removePrefix("RESULT:").trim()
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("${ev.date} • ${ev.ukTime}", style = MaterialTheme.typography.labelMedium, color = Color(0xFF94A3B8))
+                Surface(
+                    color = if (isResult) Color(0xFF065F46) else Color(0xFF1E3A8A),
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        if (isResult) "FINAL RESULT • ${ev.date}" else "MAIN EVENT • ${ev.date} • ${ev.ukTime}",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isResult) Color(0xFF34D399) else Color(0xFF93C5FD)
+                    )
+                }
                 Surface(color = Color(0xFF7F1D1D), shape = RoundedCornerShape(6.dp)) {
-                    Text(ev.broadcaster, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(
+                        ev.broadcaster,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
                 }
             }
-            Text("🥊 ${ev.title}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text(
+                text = "🥊 $cleanTitle",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White
+            )
             if (ev.undercard.isNotBlank()) {
-                Text("Undercard: ${ev.undercard}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
+                Text(
+                    text = if (isResult) "Card Results: ${ev.undercard}" else "Undercard: ${ev.undercard}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFCBD5E1)
+                )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("📍 ${ev.venue}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF38BDF8))
@@ -133,12 +161,14 @@ fun BoxingEventCard(
                 TextButton(onClick = onTrailer) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Promo / Weigh-In", style = MaterialTheme.typography.labelSmall)
+                    Text(if (isResult) "Highlights" else "Promo / Weigh-In", style = MaterialTheme.typography.labelSmall)
                 }
-                TextButton(onClick = onCalendar) {
-                    Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Remind", style = MaterialTheme.typography.labelSmall)
+                if (!isResult) {
+                    TextButton(onClick = onCalendar) {
+                        Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Remind", style = MaterialTheme.typography.labelSmall)
+                    }
                 }
                 TextButton(onClick = onShare) {
                     Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
