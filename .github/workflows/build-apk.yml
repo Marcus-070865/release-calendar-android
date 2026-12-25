@@ -40,7 +40,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.3
-          name: ScreenPulse v1.3
+          name: WatchBeacon v1.3
           files: app/build/outputs/apk/github/release/*.apk
           overwrite_files: true
           make_latest: true

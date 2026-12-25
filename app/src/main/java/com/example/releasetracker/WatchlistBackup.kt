@@ -23,8 +23,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-data class ScreenPulseBackupV1(
-    val app: String = "ScreenPulse",
+data class WatchBeaconBackupV1(
+    val app: String = "WatchBeacon",
     val schema_version: Int = 1,
     val exported_at: String = Instant.now().toString(),
     val watchlist: List<MediaItem> = emptyList()
@@ -34,7 +34,7 @@ object WatchlistBackupManager {
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
     fun exportToUri(context: Context, uri: Uri, items: List<MediaItem>): Result<Int> = runCatching {
-        val payload = ScreenPulseBackupV1(watchlist = items)
+        val payload = WatchBeaconBackupV1(watchlist = items)
         context.contentResolver.openOutputStream(uri)?.use { out ->
             out.write(gson.toJson(payload).toByteArray(Charsets.UTF_8))
         } ?: error("Unable to open output stream")
@@ -44,9 +44,9 @@ object WatchlistBackupManager {
     fun importAndMergeFromUri(context: Context, uri: Uri): Result<Pair<List<MediaItem>, List<MediaItem>>> = runCatching {
         val raw = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() }
             ?: error("Unable to read backup file")
-        val backup = gson.fromJson(raw, ScreenPulseBackupV1::class.java)
-            ?: error("Invalid ScreenPulse backup format")
-        require(backup.app == "ScreenPulse") { "File is not a valid ScreenPulse backup" }
+        val backup = gson.fromJson(raw, WatchBeaconBackupV1::class.java)
+            ?: error("Invalid WatchBeacon backup format")
+        require(backup.app == "WatchBeacon") { "File is not a valid WatchBeacon backup" }
 
         val existing = WatchlistStore.load(context).toMutableList()
         val newlyAdded = mutableListOf<MediaItem>()
@@ -77,7 +77,7 @@ object WatchlistBackupManager {
         val summary = upcoming.take(15).joinToString("\n") { "• ${it.displayDate}: ${it.displayTitle}" }
         context.startActivity(Intent(Intent.ACTION_INSERT).apply {
             data = CalendarContract.Events.CONTENT_URI
-            putExtra(CalendarContract.Events.TITLE, "ScreenPulse: ${upcoming.size} Upcoming Watchlist Releases")
+            putExtra(CalendarContract.Events.TITLE, "WatchBeacon: ${upcoming.size} Upcoming Watchlist Releases")
             putExtra(CalendarContract.Events.DESCRIPTION, "Imported Watchlist Releases:\n\n$summary")
             putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMs)
             putExtra(CalendarContract.EXTRA_EVENT_END_TIME, startMs + 3600000L)
@@ -175,7 +175,7 @@ fun BackupAndSettingsSheet(
             Button(
                 onClick = {
                     onRequestPro("Watchlist Backup") {
-                        exportLauncher.launch("screenpulse_backup_v1.json")
+                        exportLauncher.launch("watchbeacon_backup_v1.json")
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),

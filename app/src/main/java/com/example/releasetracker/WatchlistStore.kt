@@ -51,7 +51,7 @@ fun shareRelease(context: Context, item: MediaItem) {
     } else {
         "Air Date: ${item.displayDate} ${item.tvEpisodeLabel.orEmpty()}"
     }
-    val text = "${item.displayTitle}\n$dates\n\nTracked with ScreenPulse:\n$ghLink"
+    val text = "${item.displayTitle}\n$dates\n\nTracked with WatchBeacon:\n$ghLink"
     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, text)

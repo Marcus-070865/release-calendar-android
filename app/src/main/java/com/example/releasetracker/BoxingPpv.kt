@@ -83,7 +83,7 @@ object BoxingRepository {
     }
 
     fun shareFight(c: Context, ev: BoxingEvent) {
-        val txt = "🥊 ${ev.title}\n📅 ${ev.date} • Ring Walk: ${ev.ukTime}\n📺 ${ev.broadcaster} (${ev.ppvPrice})\n📍 ${ev.venue} (via ScreenPulse)"
+        val txt = "🥊 ${ev.title}\n📅 ${ev.date} • Ring Walk: ${ev.ukTime}\n📺 ${ev.broadcaster} (${ev.ppvPrice})\n📍 ${ev.venue} (via WatchBeacon)"
         val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, txt) }
         c.startActivity(Intent.createChooser(send, "Share Boxing PPV"))
     }

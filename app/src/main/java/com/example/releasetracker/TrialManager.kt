@@ -71,7 +71,7 @@ object TrialManager {
             val json = JSONObject(body)
             if (json.optBoolean("ok", false)) {
                 c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("is_pro_unlocked", true).apply()
-                Pair(true, "ScreenPulse Pro unlocked permanently on this device!")
+                Pair(true, "WatchBeacon Pro unlocked permanently on this device!")
             } else {
                 Pair(false, json.optString("error", "Verification failed"))
             }
@@ -96,7 +96,7 @@ fun ProUnlockDialog(featureName: String, onUnlocked: () -> Unit, onDismiss: () -
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text("Unlock ScreenPulse Pro", color = Color.White, fontWeight = FontWeight.Bold) },
+        title = { Text("Unlock WatchBeacon Pro", color = Color.White, fontWeight = FontWeight.Bold) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Unlock $featureName and all v1.1 extras permanently on this device for £3:", color = Color(0xFFE2E8F0), style = MaterialTheme.typography.bodySmall)

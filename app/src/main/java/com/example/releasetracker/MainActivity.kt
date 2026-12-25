@@ -285,7 +285,7 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = Color.White),
                 title = {
                     if (isSearchActive) OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, placeholder = { Text("Search movies & TV...") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    else Row(verticalAlignment = Alignment.CenterVertically) { Text("ScreenPulse", modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { lockedFeature = "Owner Unlock" }), fontWeight = FontWeight.Bold); Spacer(Modifier.width(6.dp)); Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                    else Row(verticalAlignment = Alignment.CenterVertically) { Text("WatchBeacon", modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { lockedFeature = "Owner Unlock" }), fontWeight = FontWeight.Bold); Spacer(Modifier.width(6.dp)); Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
                 },
                 actions = {
                     if (isPro && !isSearchActive && selectedTab != 4) {
@@ -357,7 +357,7 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
     }
         }
     banner?.let { msg ->
-        AlertDialog(onDismissRequest = { banner = null }, title = { Text("ScreenPulse Pro") }, text = { Text(msg) }, confirmButton = { TextButton(onClick = { banner = null }) { Text("OK") } })
+        AlertDialog(onDismissRequest = { banner = null }, title = { Text("WatchBeacon Pro") }, text = { Text(msg) }, confirmButton = { TextButton(onClick = { banner = null }) { Text("OK") } })
     }
     if (showBackupSheet) {
         BackupAndSettingsSheet(
