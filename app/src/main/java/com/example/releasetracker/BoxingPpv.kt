@@ -64,7 +64,7 @@ object BoxingRepository {
             val d = runCatching { LocalDate.parse(ev.date.take(10)) }.getOrNull() ?: return@filter false
             isResult && (ev.id == 8900 || (!d.isBefore(minResultDate) && !d.isAfter(today)))
         }.sortedByDescending { it.date }
-        return upcoming + results
+        return (results + upcoming).sortedBy { it.date }
     }
 
     suspend fun fetchEvents(): List<BoxingEvent> = withContext(Dispatchers.IO) {

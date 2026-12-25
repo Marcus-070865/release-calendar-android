@@ -352,7 +352,14 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
                     isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.primary)
                     errorMessage != null -> Text("Error: $errorMessage", color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
                     filteredBoxing.isEmpty() -> Text("No Boxing PPV events found.", color = Color.LightGray, modifier = Modifier.align(Alignment.Center).padding(16.dp))
-                    else -> LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    else -> {
+                        val boxingListState = androidx.compose.foundation.lazy.rememberLazyListState()
+                        LaunchedEffect(filteredBoxing.size) {
+                            val todayIso = LocalDate.now().toString()
+                            val nextIdx = filteredBoxing.indexOfFirst { it.date >= todayIso && it.ukTime != "FINAL RESULT" && !it.title.startsWith("RESULT:") }
+                            if (nextIdx > 0) boxingListState.scrollToItem(nextIdx)
+                        }
+                        LazyColumn(state = boxingListState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(filteredBoxing, key = { it.id }) { ev ->
                             BoxingEventCard(
                                 ev = ev,
@@ -360,6 +367,7 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
                                 onTrailer = { requirePro("Official Trailers") { BoxingRepository.openPromoTrailer(context, ev) } },
                                 onShare = { requirePro("Release Sharing") { BoxingRepository.shareFight(context, ev) } }
                             )
+                        }
                         }
                     }
                 }
