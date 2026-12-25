@@ -236,7 +236,7 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
     var boxingEvents by remember { mutableStateOf<List<BoxingEvent>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    val tabs = listOf("UK Cinema", "Digital VOD", "US TV", "UK TV", "Watchlist")
+    val tabs = listOf("UK Cinema", "Digital VOD", "US TV", "UK TV", "Watchlist", "Boxing PPV")
     val monthFmt = remember { DateTimeFormatter.ofPattern("MMM yyyy") }
     val bmcUrl = "https://www.buymeacoffee.com/Marcus650807"
     LaunchedEffect(selectedMonth, selectedTab, selectedProvider, searchQuery, isSearchActive, refreshTrigger) {
@@ -288,11 +288,11 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
                 },
                 actions = {
                     if (isPro && !isSearchActive && selectedTab != 4) {
-                        if (!TrialManager.isUnlocked(context)) {
-                        IconButton(onClick = { AppCache.movieFormats.clear(); AppCache.dvdSiteCache.clear(); AppCache.tvDetailsCache.clear(); AppCache.tvSeasonCache.clear(); refreshTrigger++ }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.LightGray) }
+                    IconButton(onClick = { AppCache.movieFormats.clear(); AppCache.dvdSiteCache.clear(); AppCache.tvDetailsCache.clear(); AppCache.tvSeasonCache.clear(); refreshTrigger++ }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.LightGray) }
+                    if (!TrialManager.isUnlocked(context)) {
+                        IconButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(bmcUrl))) }) { Icon(Icons.Default.LocalCafe, contentDescription = "Buy Me a Coffee", tint = MaterialTheme.colorScheme.secondary) }
+                            }
                     }
-                    IconButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(bmcUrl))) }) { Icon(Icons.Default.LocalCafe, contentDescription = "Buy Me a Coffee", tint = MaterialTheme.colorScheme.secondary) }
-                        }
                     IconButton(onClick = { isSearchActive = !isSearchActive; if (!isSearchActive) searchQuery = "" }) { Icon(if (isSearchActive) Icons.Default.Close else Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary) }
                 }
             )
