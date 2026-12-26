@@ -84,7 +84,12 @@ object BoxingRepository {
 
     fun addFightCalendar(c: Context, ev: BoxingEvent) {
         val startMs = runCatching {
-            LocalDate.parse(ev.date).atTime(22, 0).atZone(ZoneId.of("Europe/London")).toInstant().toEpochMilli()
+            run {
+                val parts = ev.ukTime.take(5).split(":")
+                val h = parts.getOrNull(0)?.toIntOrNull() ?: 22
+                val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                LocalDate.parse(ev.date).atTime(h, m)
+            }.atZone(ZoneId.of("Europe/London")).toInstant().toEpochMilli()
         }.getOrElse { System.currentTimeMillis() }
         val intent = Intent(Intent.ACTION_INSERT).apply {
             data = CalendarContract.Events.CONTENT_URI

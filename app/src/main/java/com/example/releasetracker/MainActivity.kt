@@ -291,7 +291,7 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
                     }
                 }
             }
-        } catch (e: Exception) { errorMessage = e.localizedMessage ?: "Failed to load releases"; itemsList = emptyList() } finally { isLoading = false }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { errorMessage = e.localizedMessage ?: "Failed to load releases"; itemsList = emptyList() } finally { isLoading = false }
     }
 
     Scaffold(
