@@ -1,9 +1,9 @@
+package com.example.releasetracker
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
-package com.example.releasetracker
-
 import android.content.Context
 import android.net.Uri
 import android.provider.CalendarContract

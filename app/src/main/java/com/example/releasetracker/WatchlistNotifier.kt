@@ -61,7 +61,7 @@ object WatchlistNotificationPrefs {
 class WatchlistAlertWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         if (!WatchlistNotificationPrefs.isEnabled(applicationContext)) return Result.success()
-        if (!TrialManager.isProAccessActive(applicationContext)) return Result.success()
+        if (!TrialManager.isUnlocked(applicationContext) && TrialManager.daysRemaining(applicationContext) <= 0) return Result.success()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return Result.success()
