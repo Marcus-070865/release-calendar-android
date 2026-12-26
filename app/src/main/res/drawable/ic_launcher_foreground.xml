@@ -4,20 +4,73 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Midnight navy inner disc with glowing sky-cyan outer beacon ring -->
     <path
         android:fillColor="#0F172A"
+        android:pathData="M54,22 A32,32 0 1,1 53.99,22 Z"/>
+    <path
         android:strokeColor="#38BDF8"
-        android:strokeWidth="3"
-        android:pathData="M54,24 A30,30 0 1,1 53.99,24 Z"/>
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M40,26 A31,31 0 1,0 68,26"/>
+
+    <!-- Top golden radar beacon arcs -->
     <path
         android:strokeColor="#FACC15"
-        android:strokeWidth="3"
+        android:strokeWidth="2.5"
         android:strokeLineCap="round"
-        android:pathData="M34,42 A23,23 0 0,1 74,42 M40,48 A15,15 0 0,1 68,48"/>
+        android:pathData="M43,27 A15,15 0 0,1 65,27 M47,32 A10,10 0 0,1 61,32"/>
+
+    <!-- Left half: Dark-slate cinema filmstrip frame + sprocket holes + cyan play triangle -->
+    <path
+        android:fillColor="#1E293B"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="2.0"
+        android:pathData="M29,41 L52,41 L52,70 L29,70 Z"/>
     <path
         android:fillColor="#38BDF8"
-        android:pathData="M54,50 L60,76 L48,76 Z"/>
+        android:pathData="M31.5,44.5 L34,44.5 L34,47 L31.5,47 Z M31.5,54 L34,54 L34,56.5 L31.5,56.5 Z M31.5,63.5 L34,63.5 L34,66 L31.5,66 Z"/>
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M38.5,49 L48,55.5 L38.5,62 Z"/>
+
+    <!-- Right half: Stadium floodlight grid (top right) + Boxing Ring & Ropes -->
     <path
         android:fillColor="#FACC15"
-        android:pathData="M54,44 A5,5 0 1,1 53.99,44 Z"/>
+        android:pathData="M67,38 L78,38 L78,44 L67,44 Z"/>
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M69,40 L71,40 L71,42 L69,42 Z M74,40 L76,40 L76,42 L74,42 Z"/>
+    <!-- Ring corner posts -->
+    <path
+        android:strokeColor="#CBD5E1"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M56,49 L56,66 M78,49 L78,66 M67,45 L67,58"/>
+    <!-- Ring ropes (silver/gold/crimson) -->
+    <path
+        android:strokeColor="#E2E8F0"
+        android:strokeWidth="1.6"
+        android:pathData="M56,51 L67,47 L78,51"/>
+    <path
+        android:strokeColor="#FACC15"
+        android:strokeWidth="1.6"
+        android:pathData="M56,55 L67,51 L78,55"/>
+    <path
+        android:strokeColor="#EF4444"
+        android:strokeWidth="1.6"
+        android:pathData="M56,59 L67,55 L78,59"/>
+    <!-- Boxing ring canvas & crimson apron -->
+    <path
+        android:fillColor="#334155"
+        android:pathData="M55,62 L67,58 L79,62 L67,66 Z"/>
+    <path
+        android:fillColor="#B91C1C"
+        android:pathData="M55,62 L67,66 L67,70 L55,66 Z M67,66 L79,62 L79,66 L67,70 Z"/>
+
+    <!-- Bottom golden beacon pedestal -->
+    <path
+        android:fillColor="#FACC15"
+        android:pathData="M48,74 L60,74 L63,79 L45,79 Z"/>
 </vector>
