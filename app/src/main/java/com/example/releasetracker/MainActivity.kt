@@ -388,7 +388,7 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
                     active.isEmpty() -> Text(if (selectedTab == 4) "Tap the star on any movie or TV show to save it here." else "No releases found.", color = Color.LightGray, modifier = Modifier.align(Alignment.Center).padding(16.dp))
                     else -> LazyColumn(state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(active, key = { "${it.id}-${it.displayTitle}" }) { item ->
-                            MediaReleaseCard(item = item, showAllFormats = selectedTab == 0 || selectedTab == 4 || isSearchActive, isSaved = watchlist.any { it.id == item.id && it.displayTitle == item.displayTitle }, onToggleSave = { requirePro("Watchlist") { watchlist = WatchlistStore.toggle(context, item) } }, onAddCalendar = { requirePro("Calendar Reminders") { WatchlistStore.addToCalendar(context, item) } }, onShare = { requirePro("Release Sharing") { shareRelease(context, item) } }, onOpenDetails = { selectedItem = item })
+                            MediaReleaseCard(item = item, showAllFormats = selectedTab == 0 || selectedTab == 4 || isSearchActive, isSaved = watchlist.any { it.id == item.id && it.displayTitle == item.displayTitle }, onToggleSave = { requirePro("Watchlist") { watchlist = WatchlistStore.toggle(context, item); WatchlistNotificationPrefs.triggerImmediateCheck(context) } }, onAddCalendar = { requirePro("Calendar Reminders") { WatchlistStore.addToCalendar(context, item) } }, onShare = { requirePro("Release Sharing") { shareRelease(context, item) } }, onOpenDetails = { selectedItem = item })
                         }
                     }
                 }
@@ -417,7 +417,7 @@ fun ReleaseCalendarApp(initialSessionId: String? = null) {
             item = current,
             apiKey = apiKey,
             isSaved = watchlist.any { it.id == current.id && it.displayTitle == current.displayTitle },
-            onToggleSave = { requirePro("Watchlist") { watchlist = WatchlistStore.toggle(context, current) } },
+            onToggleSave = { requirePro("Watchlist") { watchlist = WatchlistStore.toggle(context, current); WatchlistNotificationPrefs.triggerImmediateCheck(context) } },
             onAddCalendar = { requirePro("Calendar Reminders") { WatchlistStore.addToCalendar(context, current) } },
             onShare = { requirePro("Release Sharing") { shareRelease(context, current) } },
             onDismiss = { selectedItem = null }

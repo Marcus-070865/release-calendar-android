@@ -18,7 +18,7 @@ android {
         applicationId = "com.example.releasetracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
+        versionCode = 20
         versionName = "1.3"
 
         val tmdbKey = System.getenv("TMDB_API_KEY")
@@ -74,6 +74,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation(platform("androidx.compose:compose-bom:2024.11.00"))

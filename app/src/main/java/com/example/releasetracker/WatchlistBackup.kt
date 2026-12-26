@@ -1,3 +1,7 @@
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 package com.example.releasetracker
 
 import android.content.Context
@@ -97,6 +101,17 @@ fun BackupAndSettingsSheet(
 ) {
     val context = LocalContext.current
     var statusMsg by remember { mutableStateOf<String?>(null) }
+    var alertsEnabled by remember { mutableStateOf(WatchlistNotificationPrefs.isEnabled(context)) }
+    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            WatchlistNotificationPrefs.setEnabled(context, true)
+            alertsEnabled = true
+            statusMsg = "On-device release & fight night alerts enabled (zero data collected)."
+        } else {
+            statusMsg = "Notification permission denied in Android settings."
+        }
+    }
+
     var upcomingPromptItems by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -169,6 +184,39 @@ fun BackupAndSettingsSheet(
             statusMsg?.let { msg ->
                 Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                     Text(msg, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, color = Color(0xFF38BDF8))
+                }
+            }
+
+            Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Release & Fight Night Alerts", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("100% on-device notifications when Watchlist or Boxing PPV items drop", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
+                    }
+                    Switch(
+                        checked = alertsEnabled,
+                        onCheckedChange = { wantEnable ->
+                            onRequestPro("Release Alerts") {
+                                if (!wantEnable) {
+                                    WatchlistNotificationPrefs.setEnabled(context, false)
+                                    alertsEnabled = false
+                                    statusMsg = "On-device alerts turned off."
+                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    WatchlistNotificationPrefs.setEnabled(context, true)
+                                    alertsEnabled = true
+                                    statusMsg = "On-device release & fight night alerts enabled."
+                                }
+                            }
+                        }
+                    )
                 }
             }
 
